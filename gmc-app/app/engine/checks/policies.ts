@@ -1,7 +1,7 @@
-import type { CheckFn } from "../types";
+import type { CheckFn, StoreSnapshot } from "../types";
 import { FIX, REF } from "../refs";
 import { mainText, snippet } from "../html";
-import { homeLinksTo, ok, pathOf } from "./util";
+import { homeLinks, homeLinksTo, ok, pathOf, storeLanguage, unreadable, unreadableNote } from "./util";
 
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
@@ -9,16 +9,36 @@ const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 export const checkRefundPage: CheckFn = (s) => {
   const base = { checkId: "RET-01", googleRef: REF.editorial, shopifyFix: FIX.refund };
   const p = s.pages.refund;
+  if (unreadable(p)) return { ...base, status: "na", evidence: unreadableNote(p) };
   if (!ok(p)) {
     return { ...base, status: "fail", evidence: `Refund policy page ${p?.url ?? "/policies/refund-policy"} returned ${p?.status || "no response"}` };
   }
   const n = words(mainText(p.html));
   if (n < 50) return { ...base, status: "warn", evidence: `Refund policy is very short (${n} words)` };
   if (!homeLinksTo(s, pathOf(p))) {
-    return { ...base, shopifyFix: FIX.navigation, status: "warn", evidence: `Refund policy exists (${n} words) but the home page doesn't link to it (usually the footer menu)` };
+    // Many stores link a returns page of their own (/pages/returns) instead of Shopify's policy page.
+    const own = returnsPageLink(s);
+    if (own) return { ...base, status: "pass", evidence: `Refund policy loads (${n} words), and the home page links to your returns page ${own}` };
+    return { ...base, shopifyFix: FIX.navigation, status: "warn", evidence: `Refund policy exists (${n} words) but the home page doesn't link to it or to a returns page (usually the footer menu)` };
   }
   return { ...base, status: "pass", evidence: `Refund policy loads (${n} words) and is linked from the home page` };
 };
+
+/** Path of a store page (/pages/...) the home page links to as refunds or returns, if any. */
+export function returnsPageLink(s: StoreSnapshot): string | undefined {
+  const origin = s.origin ?? "";
+  for (const l of homeLinks(s)) {
+    let u: URL;
+    try {
+      u = new URL(l.href);
+    } catch {
+      continue;
+    }
+    if (origin && u.origin !== origin) continue;
+    if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?pages\//i.test(u.pathname) && /refund|return/i.test(`${u.pathname} ${l.text}`)) return u.pathname;
+  }
+  return undefined;
+}
 
 // TODO(Long): RET-02 checkRefundContent goes here — follow the worked example in research/2026-11-09-steps-4-7.md.
 
@@ -83,6 +103,15 @@ export const checkShippingPolicy: CheckFn = (s) => {
       : `${notLoaded}, but ${infoPath} appears to state shipping costs and delivery times. Add them as your shipping policy too.`;
     return { ...base, status: "warn", evidence };
   }
+  if (unreadable(p)) return { ...base, status: "na", evidence: unreadableNote(p) };
+  const lang = storeLanguage(s);
+  if (ok(p) && lang && lang !== "en") {
+    return {
+      ...base,
+      status: "na",
+      evidence: `This check reads English wording, and the store's language is "${lang}". Check by hand that the shipping policy states costs and delivery times.`,
+    };
+  }
   if (!ok(p)) {
     const also = info ? `, and ${infoPath} doesn't state ${missing.join(" or ")} either` : "";
     return { ...base, status: "fail", evidence: notLoaded + also };
@@ -94,7 +123,9 @@ export const checkShippingPolicy: CheckFn = (s) => {
 // POL-01 — privacy policy and terms of service exist.
 export const checkPrivacyAndTerms: CheckFn = (s) => {
   const base = { checkId: "POL-01", googleRef: REF.trust, shopifyFix: FIX.policies };
-  const missing = (["privacy", "terms"] as const).filter((k) => !ok(s.pages[k]));
+  const unread = (["privacy", "terms"] as const).map((k) => s.pages[k]).filter(unreadable);
+  const missing = (["privacy", "terms"] as const).filter((k) => !ok(s.pages[k]) && !unreadable(s.pages[k]));
+  if (!missing.length && unread.length) return { ...base, status: "na", evidence: unreadableNote(unread[0]) };
   if (!missing.length) return { ...base, status: "pass", evidence: "Privacy policy and terms of service both load" };
   const names = missing.map((k) => (k === "privacy" ? "privacy policy" : "terms of service"));
   return { ...base, status: missing.length === 2 ? "fail" : "warn", evidence: `Missing: ${names.join(", ")}` };

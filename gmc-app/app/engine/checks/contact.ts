@@ -1,12 +1,13 @@
 import type { CheckFn } from "../types";
 import { FIX, REF } from "../refs";
 import { textOf } from "../html";
-import { homeLinksTo, ok, pathOf } from "./util";
+import { homeLinksTo, ok, pathOf, unreadable, unreadableNote } from "./util";
 
 // CON-01 — a contact page exists and the home page links to it.
 export const checkContactPage: CheckFn = (s) => {
   const base = { checkId: "CON-01", googleRef: REF.editorial, shopifyFix: `${FIX.pages}; ${FIX.navigation}` };
   const c = s.pages.contact;
+  if (unreadable(c)) return { ...base, status: "na", evidence: unreadableNote(c) };
   if (!ok(c)) {
     return { ...base, status: "fail", evidence: `No contact page found (tried ${c?.url ?? "/pages/contact"}, got ${c?.status || "no response"})` };
   }
@@ -64,6 +65,7 @@ export const checkSupportEmailDomain: CheckFn = (s) => {
 export const checkAboutPage: CheckFn = (s) => {
   const base = { checkId: "ABT-01", googleRef: REF.trust, shopifyFix: `${FIX.pages}; ${FIX.navigation}` };
   const a = s.pages.about;
+  if (unreadable(a)) return { ...base, status: "na", evidence: unreadableNote(a) };
   if (ok(a) && textOf(a.html).length > 0) {
     return { ...base, status: "pass", evidence: `About page found at ${pathOf(a)}` };
   }

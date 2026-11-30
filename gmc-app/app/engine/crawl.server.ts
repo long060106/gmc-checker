@@ -17,7 +17,9 @@ const TIMEOUT_MS = 8_000;
 const MAX_BYTES = 2_000_000;
 const MAX_REQUESTS = 25; // per scan, including redirects
 const MAX_REDIRECTS = 5;
-const CONCURRENCY = 4; // be polite to the store
+const CONCURRENCY = 2; // be polite to the store: Shopify answers 429 to bursts (real-store audit 2026-11-30)
+const MAX_RETRIES = 6; // per scan: 429/503 answers are retried after a short wait, up to this many times in total
+const RETRY_WAIT_MS = 1_500;
 const SKIP_PATHS = /^\/(cart|account|search|checkout|checkouts|apps|tools|admin|password)\b/i;
 
 export class CrawlError extends Error {}
@@ -73,6 +75,7 @@ export function normalizeStoreUrl(input: string): URL {
 
 class Budget {
   left = MAX_REQUESTS;
+  retries = MAX_RETRIES;
   take(): boolean {
     if (this.left <= 0) return false;
     this.left--;
@@ -111,6 +114,24 @@ class CookieJar {
   header(): string {
     return [...this.jar].map(([k, v]) => `${k}=${v}`).join("; ");
   }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * fetchOnce, retried when the store says "slow down" (429) or "busy" (503). Shopify storefronts
+ * rate-limit bursts; without this, a busy store's About or policy page read as missing (a false fail).
+ * Retries get their own small allowance, so they never use up the pages we check.
+ */
+async function fetchPage(start: string, budget: Budget, readBody: boolean, jar?: CookieJar): Promise<Page> {
+  let page = await fetchOnce(start, budget, readBody, jar);
+  for (let attempt = 1; (page.status === 429 || page.status === 503) && budget.retries > 0 && attempt <= 2; attempt++) {
+    budget.retries--;
+    budget.left++; // the retry doesn't count against the page budget
+    await sleep(RETRY_WAIT_MS * attempt);
+    page = await fetchOnce(start, budget, readBody, jar);
+  }
+  return page;
 }
 
 async function fetchOnce(start: string, budget: Budget, readBody: boolean, jar?: CookieJar): Promise<Page> {
@@ -172,6 +193,25 @@ function looksLikeShopify(p: Page): boolean {
 }
 
 const stripHash = (u: string) => u.split("#")[0];
+
+// Words for the About and Contact pages, including the most common non-English ones.
+export const ABOUT_WORDS = /about|our[- ]story|[uü]e?ber[- ]uns|a[- ]propos|à propos|qui[- ]sommes|sobre[- ]nosotros|quienes[- ]somos|chi[- ]siamo|over[- ]ons/i;
+export const CONTACT_WORDS = /contact|kontakt|contacto|contatti|contato/i;
+// Product, collection and blog links are never the About or Contact page, even when their text says "about".
+const NOT_A_PAGE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:products|collections|blogs)\//i;
+
+/**
+ * The home page's link to a store page such as About or Contact. A match on the link's path wins over
+ * a match on its text, and text only counts on links that aren't products, collections or blog posts
+ * (a product called "300 stories about running" is not the About page).
+ */
+export function findPageLink(links: { href: string; text: string }[], words: RegExp): string | undefined {
+  const path = (l: { href: string }) => new URL(l.href).pathname;
+  return (
+    links.find((l) => !NOT_A_PAGE.test(path(l)) && words.test(path(l)))?.href ??
+    links.find((l) => !NOT_A_PAGE.test(path(l)) && words.test(l.text))?.href
+  );
+}
 
 /**
  * A store page (/pages/...) that the home page links to as shipping or delivery info, e.g. a
@@ -246,7 +286,7 @@ export async function crawlStore(input: string, opts: CrawlOptions = {}): Promis
   const cache = new Map<string, Promise<Page>>();
   const get = (u: string, readBody = true) => {
     const key = stripHash(u);
-    if (!cache.has(key)) cache.set(key, fetchOnce(key, budget, readBody, jar));
+    if (!cache.has(key)) cache.set(key, fetchPage(key, budget, readBody, jar));
     return cache.get(key)!;
   };
 
@@ -279,8 +319,8 @@ export async function crawlStore(input: string, opts: CrawlOptions = {}): Promis
     const u = new URL(l.href);
     return u.origin === origin && !SKIP_PATHS.test(u.pathname);
   });
-  const findLink = (re: RegExp) =>
-    internal.find((l) => re.test(new URL(l.href).pathname) || re.test(l.text))?.href;
+  const aboutLink = findPageLink(internal, ABOUT_WORDS);
+  const contactLink = findPageLink(internal, CONTACT_WORDS);
   const shippingInfo = findShippingInfoLink(internal);
 
   const targets: Record<string, string> = {
@@ -288,12 +328,20 @@ export async function crawlStore(input: string, opts: CrawlOptions = {}): Promis
     shipping: `${origin}/policies/shipping-policy`,
     privacy: `${origin}/policies/privacy-policy`,
     terms: `${origin}/policies/terms-of-service`,
-    contact: findLink(/contact/i) ?? `${origin}/pages/contact`,
-    about: findLink(/about|our[- ]story/i) ?? `${origin}/pages/about-us`,
+    contact: contactLink ?? `${origin}/pages/contact`,
+    about: aboutLink ?? `${origin}/pages/about-us`,
     ...(shippingInfo ? { shippingInfo } : {}),
   };
   const fetched = await mapLimit(Object.entries(targets), CONCURRENCY, async ([k, u]) => [k, await get(u)] as const);
   for (const [k, p] of fetched) pages[k] = p;
+
+  // No link found and the usual address is a 404: try the other common handle before calling it missing
+  // (some themes put the About link only in a script-driven menu, with no plain href).
+  for (const [k, linked, alt] of [["about", aboutLink, "/pages/about"], ["contact", contactLink, "/pages/contact-us"]] as const) {
+    if (linked || pages[k]?.status !== 404) continue;
+    const p = await get(`${origin}${alt}`);
+    if (p.status === 200) pages[k] = p;
+  }
 
   // Sample up to 3 products: Shopify's public products.json first, then product links on the home page.
   let productUrls: string[] = [];

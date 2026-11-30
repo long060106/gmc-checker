@@ -242,3 +242,41 @@ describe("CHECK_INFO.ref (the Google page listed on /scan for each check)", () =
     }
   });
 });
+
+// Real-store audit 2026-11-30: wrong flags found by hand on 23 live stores.
+describe("real-store audit fixes", () => {
+  const rateLimited = (path: string) => page("", path, 429);
+  it("ABT-01 and CON-01 say 'not checked' when the store answers 429, not 'missing'", () => {
+    expect(st(checkAboutPage(snap({ pages: { about: rateLimited("/pages/about-us") } })))).toBe("na");
+    expect(st(checkContactPage(snap({ pages: { contact: rateLimited("/pages/contact") } })))).toBe("na");
+    expect(st(checkAboutPage(snap({ pages: { about: page("", "/pages/about-us", 404) } })))).toBe("fail");
+  });
+  it("RET-01 and POL-01 say 'not checked' on 429 or a server error", () => {
+    expect(st(checkRefundPage(snap({ pages: { refund: rateLimited("/policies/refund-policy") } })))).toBe("na");
+    const ok200 = page(policy("Privacy"), "/policies/privacy-policy");
+    expect(st(checkPrivacyAndTerms(snap({ pages: { privacy: ok200, terms: page("", "/policies/terms-of-service", 503) } })))).toBe("na");
+    expect(st(checkPrivacyAndTerms(snap({ pages: { privacy: ok200, terms: page("", "/policies/terms-of-service", 404) } })))).toBe("warn");
+  });
+  it("RET-01 passes when the home page links the store's own returns page", () => {
+    const home = page(`<html><body><footer><a href="/pages/returns">Returns</a></footer></body></html>`);
+    const f = checkRefundPage(snap({ pages: { home, refund: page(LONG_REFUND, "/policies/refund-policy") } }));
+    expect(st(f)).toBe("pass");
+    expect(f.evidence).toContain("/pages/returns");
+  });
+  it("RET-01 still warns when nothing on the home page leads to refunds", () => {
+    const home = page(`<html><body><footer><a href="/pages/faq">FAQ</a></footer></body></html>`);
+    expect(st(checkRefundPage(snap({ pages: { home, refund: page(LONG_REFUND, "/policies/refund-policy") } })))).toBe("warn");
+  });
+  it("SHP-01 doesn't fail a non-English policy on English wording", () => {
+    const home = page(`<html lang="de"><body>Willkommen</body></html>`);
+    const shipping = page(policy("Wir berechnen pauschal 4,90 Euro. Lieferung in 1 bis 2 Werktagen."), "/policies/shipping-policy");
+    expect(st(checkShippingPolicy(snap({ pages: { home, shipping } })))).toBe("na");
+  });
+  it("SHP-01 says 'not checked' when the policy page answers 429", () =>
+    expect(st(checkShippingPolicy(snap({ pages: { shipping: rateLimited("/policies/shipping-policy") } })))).toBe("na"));
+  it("price checks say why when product pages answered 429", () => {
+    const f = checkStructuredPrice(snap({ products: [page("", "/products/a", 429)] }));
+    expect(st(f)).toBe("na");
+    expect(f.evidence).toContain("429");
+  });
+});
