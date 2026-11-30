@@ -25,12 +25,16 @@ export function priceShown(text: string, raw: string): boolean {
 }
 
 const sampled = (products: Page[] | undefined) => (products ?? []).filter(ok);
+const noProducts = (products: Page[] | undefined) =>
+  (products ?? []).some((p) => p.status === 429)
+    ? "The store answered 429 (too many requests) for its product pages, so prices weren't checked. Scan again in a minute."
+    : "No product pages could be sampled";
 
 // PRC-01 — the structured-data price appears on the page, with a currency.
 export const checkStructuredPrice: CheckFn = (s) => {
   const base = { checkId: "PRC-01", googleRef: REF.structuredData, shopifyFix: `${FIX.products}; ${FIX.theme}` };
   const prods = sampled(s.products);
-  if (!prods.length) return { ...base, status: "na", evidence: "No product pages could be sampled" };
+  if (!prods.length) return { ...base, status: "na", evidence: noProducts(s.products) };
   const issues: string[] = [];
   let checked = 0;
   for (const p of prods) {
@@ -57,7 +61,7 @@ const CURRENCY_NUMBER =
 export const checkPriceInHtml: CheckFn = (s) => {
   const base = { checkId: "PRC-02", googleRef: REF.priceMismatch, shopifyFix: FIX.theme };
   const prods = sampled(s.products);
-  if (!prods.length) return { ...base, status: "na", evidence: "No product pages could be sampled" };
+  if (!prods.length) return { ...base, status: "na", evidence: noProducts(s.products) };
   const missing = prods.filter((p) => !CURRENCY_NUMBER.test(textOf(p.html))).map(pathOf);
   if (!missing.length) return { ...base, status: "pass", evidence: `${prods.length} products show a price in the server HTML` };
   return {

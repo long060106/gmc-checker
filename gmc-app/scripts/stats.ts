@@ -17,6 +17,7 @@ try {
 }
 
 const prisma = createPrismaClient();
+const TEST_REF = "internal-test"; // fixlog.me/scan?ref=internal-test: our own and friends' test scans
 const args = process.argv.slice(2);
 const arg = (name: string) => {
   const i = args.indexOf(name);
@@ -45,14 +46,20 @@ async function main() {
     select: { scanId: true, suspended: true, outcomeEmailOptIn: true },
   });
 
-  // One row per store: the first channel we saw for it and its latest answer.
-  const stores = new Map<string, { channel: string | null; suspended: string | null }>();
+  // One row per store: the link its first non-test scan came from, and its latest answer.
+  // A store is a test store only when EVERY scan of it was tagged ?ref=internal-test. One untagged scan
+  // (a friend, a merchant) makes it a real store, so a later test scan can't hide real traffic.
+  // (Before 2026-11-30, `prev.channel ?? ...` skipped a first untagged scan and labeled the store a test.)
+  type Store = { channel: string | null | undefined; suspended: string | null; scans: number; tests: number };
+  const stores = new Map<string, Store>();
   for (const s of scans) {
-    const prev = stores.get(s.shopKey);
-    stores.set(s.shopKey, {
-      channel: prev?.channel ?? s.context?.channel ?? null,
-      suspended: s.context?.suspended ?? prev?.suspended ?? null,
-    });
+    const ch = s.context?.channel ?? null;
+    const st: Store = stores.get(s.shopKey) ?? { channel: undefined, suspended: null, scans: 0, tests: 0 };
+    st.scans++;
+    if (ch === TEST_REF) st.tests++;
+    else if (st.channel === undefined) st.channel = ch; // null = the link had no ?ref
+    st.suspended = s.context?.suspended ?? st.suspended;
+    stores.set(s.shopKey, st);
   }
   // A waitlist "yes" also marks the store as suspended (covers entries without a context row).
   const scanStore = new Map(scans.map((s) => [s.id, s.shopKey]));
@@ -61,8 +68,9 @@ async function main() {
     if (key && w.suspended === true) stores.get(key)!.suspended = "yes";
   }
 
-  const all = [...stores.values()];
-  const storeCount = stores.size;
+  const testOnly = [...stores.values()].filter((s) => s.tests === s.scans);
+  const all = [...stores.values()].filter((s) => s.tests < s.scans);
+  const storeCount = all.length;
   const answered = all.filter((s) => s.suspended).length;
   const suspended = all.filter((s) => s.suspended === "yes").length;
   const joined = waitlist.length;
@@ -70,7 +78,10 @@ async function main() {
   const optInSuspended = waitlist.filter((w) => w.suspended === true && w.outcomeEmailOptIn).length;
 
   console.log("TRAFFIC");
-  console.log(`  Web scans: ${scans.length}, from ${storeCount} stores. By link (?ref=…):`);
+  const testScans = [...stores.values()].reduce((n, s) => n + s.tests, 0);
+  console.log(`  Web scans: ${scans.length} (${testScans} tagged ?ref=${TEST_REF}), from ${stores.size} stores.`);
+  console.log(`  Test-only stores (every scan tagged, left out below): ${testOnly.length}`);
+  console.log(`  Real stores: ${storeCount}. By the link of their first untagged scan (?ref=…):`);
   const byChannel = new Map<string, number>();
   for (const s of all) {
     const c = s.channel ?? "(no ref)";

@@ -15,6 +15,7 @@ import { shopKey } from "../../lib/shopkey.server";
 import { clientIp, rateLimit } from "../../lib/ratelimit.server";
 import { LABELS } from "../../lib/labels";
 import { ALL_PASS_NOTE, allPassed } from "../../lib/wording";
+import { PASS_DAYS, PASS_PRICE_USD } from "../../lib/pass";
 
 import styles from "./styles.module.css";
 
@@ -333,8 +334,10 @@ function Waitlist({ scanId }: { scanId: string }) {
       </label>
 
       <div className={styles.priceBox}>
-        <strong>Review Pass — $29 one-time when it launches.</strong> Not for sale yet. Join the waitlist and
-        we'll email you when it's available.
+        <strong>Free in the app:</strong> unlimited scans, and the snapshot and review kit for your first review
+        request. <strong>Review Pass: ${PASS_PRICE_USD} once</strong> for a snapshot and kit for every later request,
+        for {PASS_DAYS} days. The app isn&apos;t in the Shopify App Store yet: join the waitlist and we&apos;ll email
+        you when it is.
       </div>
 
       <label className={styles.field}>
@@ -414,6 +417,30 @@ function WhatWeCheck() {
           Read the checklist: what Google&apos;s help pages list for Shopify stores, and where to fix each item
         </Link>
       </p>
+    </section>
+  );
+}
+
+/** The next step after a free scan, shown before anyone scans too (feedback round 2, point 12). */
+function ShopifyApp() {
+  return (
+    <section className={styles.about} aria-labelledby="shopify-app">
+      <h2 id="shopify-app" className={styles.waitlistTitle}>
+        After the scan: the Shopify app
+      </h2>
+      <p className={styles.muted}>
+        The Fixlog app runs the same checks inside your Shopify admin. Right before you request a review, it takes a
+        snapshot: a fresh scan compared with your first one. It turns what changed into a review kit, a dated record you
+        can paste into your review request and keep between attempts. It isn&apos;t in the Shopify App Store yet; scan
+        your store above to join the waitlist.
+      </p>
+      <ul className={styles.aboutList}>
+        <li>Free: unlimited scans, plus the snapshot and review kit for your first review request.</li>
+        <li>
+          Review Pass: ${PASS_PRICE_USD} once, no subscription. A snapshot and kit for every later review request, for{" "}
+          {PASS_DAYS} days.
+        </li>
+      </ul>
     </section>
   );
 }
@@ -504,6 +531,7 @@ export default function ScanPage() {
         (result.ok ? <WaitlistThanks optedIn={result.optedIn} /> : <p className={styles.error} role="alert">{result.error}</p>)}
 
       <WhatWeCheck />
+      <ShopifyApp />
       <Faq />
 
       <footer className={styles.footer}>

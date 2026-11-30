@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CrawlError, findShippingInfoLink, isPrivateIp, normalizeStoreUrl } from "./crawl.server";
+import { ABOUT_WORDS, CONTACT_WORDS, CrawlError, findPageLink, findShippingInfoLink, isPrivateIp, normalizeStoreUrl } from "./crawl.server";
 import { extractJsonLd, extractLinks, mainText, productOffers, textOf } from "./html";
 
 describe("SSRF guard", () => {
@@ -58,4 +58,20 @@ describe("html helpers", () => {
     const html = `<header>NAV NAV</header><main><div class="shopify-policy__body"><p>Policy text</p></div></main><footer>FOOT</footer>`;
     expect(mainText(html)).toBe("Policy text");
   });
+});
+
+describe("findPageLink (About and Contact)", () => {
+  const L = (path: string, text: string) => ({ href: `https://acme.test${path}`, text });
+  it("prefers a page whose path matches over a product whose text says 'about'", () =>
+    expect(
+      findPageLink([L("/en-us/products/300-stories", "300 stories about running"), L("/pages/about-us", "Our team")], ABOUT_WORDS),
+    ).toBe("https://acme.test/pages/about-us"));
+  it("never picks a product, collection or blog post by its text", () =>
+    expect(findPageLink([L("/products/x", "All about mugs"), L("/blogs/news/y", "About our glaze")], ABOUT_WORDS)).toBeUndefined());
+  it("finds German About and Contact pages", () => {
+    expect(findPageLink([L("/pages/ueber-uns", "Über uns")], ABOUT_WORDS)).toBe("https://acme.test/pages/ueber-uns");
+    expect(findPageLink([L("/pages/kontakt", "Kontakt")], CONTACT_WORDS)).toBe("https://acme.test/pages/kontakt");
+  });
+  it("matches on link text for a page with an unusual handle", () =>
+    expect(findPageLink([L("/pages/meet-us", "About us")], ABOUT_WORDS)).toBe("https://acme.test/pages/meet-us"));
 });
