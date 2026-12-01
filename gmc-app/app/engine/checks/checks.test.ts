@@ -4,7 +4,7 @@ import { checkBusinessNameConsistent, checkBusinessNameFormat } from "./identity
 import { checkAboutPage, checkContactPage, checkSupportEmailDomain, registrableDomain } from "./contact";
 import { checkPolicyPlaceholders, checkPrivacyAndTerms, checkRefundPage, checkShippingPolicy } from "./policies";
 import { checkBrokenLinks, checkPlaceholders, checkPublicAccess, checkSocialLinks } from "./site";
-import { checkAvailabilityMatch, checkPriceInHtml, checkStructuredPrice, priceShown } from "./pricing";
+import { buyButtonDisabled, checkAvailabilityMatch, checkPriceInHtml, checkStructuredPrice, priceShown } from "./pricing";
 import { checkFakeEndorsement, checkUnreliableClaims } from "./claims";
 import { runAll, CHECK_INFO, CHECKS } from "../run";
 import { passwordFormFields } from "../crawl.server";
@@ -195,9 +195,32 @@ describe("pricing", () => {
     const fine = product({ price: "29.99", currency: "USD", visible: "$29.99", availability: "https://schema.org/InStock" });
     expect(st(checkAvailabilityMatch(snap({ products: [fine] })))).toBe("pass");
   });
+
+  it("PRC-03 reads only the real disabled attribute on the buy button", () => {
+    // Real store, 2026-11-30: a working "Add to cart" with data-preselection-disabled was flagged.
+    expect(
+      buyButtonDisabled(`<button type="submit" class="btn" name="add" data-preselection-disabled="true">Add to cart</button>`),
+    ).toBe(false);
+    expect(buyButtonDisabled(`<button name="add" aria-disabled="false">Add to cart</button>`)).toBe(false);
+    expect(buyButtonDisabled(`<button name="minus" disabled>-</button><button name="add">Add</button>`)).toBe(false);
+    expect(buyButtonDisabled(`<button type="submit" name="add" disabled>Sold out</button>`)).toBe(true);
+    expect(buyButtonDisabled(`<button disabled="disabled" type="submit" name="add">Sold out</button>`)).toBe(true);
+    expect(buyButtonDisabled(`<button type="submit" name=add disabled>Sold out</button>`)).toBe(true);
+  });
 });
 
 describe("claims", () => {
+  it("CLM-01 reads 'cure' only as a health claim", () => {
+    const run = (text: string) => st(checkUnreliableClaims(snap({ pages: { home: page(`<p>${text}</p>`) } })));
+    // Real stores, 2026-11-30: salmon roe curing and a figure's product name.
+    expect(run("The fresh fish flavor comes through rather than the cure. Each large, amber pearl pops.")).toBe("pass");
+    expect(run("Hatsune Miku - M@GICAL CURE! LOVE SHOT! - Nendoroid")).toBe("pass");
+    expect(run("A slow salt cure for 48 hours.")).toBe("pass");
+    expect(run("This tea cures insomnia.")).toBe("warn");
+    expect(run("The cure for acne you've been waiting for.")).toBe("warn");
+    expect(run("A true cure-all.")).toBe("warn");
+  });
+
   it("CLM-01 warns on 'miracle', not on 'secure' or 'cured'", () => {
     expect(st(checkUnreliableClaims(snap({ pages: { home: page("<p>A miracle cream</p>") } })))).toBe("warn");
     expect(st(checkUnreliableClaims(snap({ pages: { home: page("<p>Secure checkout. Cured salami.</p>") } })))).toBe("pass");

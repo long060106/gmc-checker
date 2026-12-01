@@ -11,7 +11,7 @@ import { checkGmcContactMatch } from "./checks/gmcmatch";
 import { REF } from "./refs";
 
 // Bump when any check's logic changes. Scan diffs are only valid between scans with the same version.
-export const ENGINE_VERSION = "0.3.0"; // 0.3.0: real-store audit fixes (429 retries, unreadable = not checked, About/Contact links, returns pages, non-English SHP-01). 0.2.0: SHP-01 also reads a linked shipping info page
+export const ENGINE_VERSION = "0.3.1"; // 0.3.1: PRC-03 reads only a real disabled attribute on the buy button; CLM-01 reads "cure" only as a health claim. 0.3.0: real-store audit fixes (429 retries, unreadable = not checked, About/Contact links, returns pages, non-English SHP-01). 0.2.0: SHP-01 also reads a linked shipping info page
 
 export interface CheckInfo {
   title: string;

@@ -4,9 +4,14 @@ import { snippet, textOf } from "../html";
 import { ok, pathOf } from "./util";
 
 // Phrases Google's "Unreliable claims" section is about. Warn only: context matters ("cured meats").
+// "cure" on its own is also food curing ("rather than the cure" on a caviar page) and product names
+// ("M@GICAL CURE!"), both seen on real stores on 2026-11-30, so it counts only next to a health claim.
+const HEALTH = String.raw`(?:cancer|diabetes|acne|anxiety|depression|arthritis|insomnia|eczema|psoriasis|hair\s+loss|baldness|pain|diseases?|illness(?:es)?|infections?|covid(?:-19)?|herpes|obesity|migraines?|headaches?)`;
 const CLAIMS = [
   /\bmiracle\b/i,
-  /\bcures?\b/i,
+  /\b(?:a|the)\s+cure\s+for\b/i,
+  /\bcure-all\b/i,
+  new RegExp(String.raw`\bcures?\s+(?:your\s+|all\s+)?${HEALTH}\b`, "i"),
   /\bguaranteed (?:results|weight loss|to (?:cure|heal|work))\b/i,
   /\b100% (?:effective|guaranteed)/i,
   /\bfda[- ]approved\b/i,

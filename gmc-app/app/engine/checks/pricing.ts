@@ -71,6 +71,18 @@ export const checkPriceInHtml: CheckFn = (s) => {
   };
 };
 
+/**
+ * Does a buy button (<button name="add">) carry the HTML `disabled` attribute, in any attribute order?
+ * Attributes that only contain the word, like data-preselection-disabled="true" or aria-disabled, don't
+ * disable the button. (Found 2026-11-30 on a real store: the old regex flagged a working "Add to cart".)
+ */
+export function buyButtonDisabled(html: string): boolean {
+  for (const [tag] of html.matchAll(/<button\b[^>]*>/gi)) {
+    if (/\sname\s*=\s*(["']?)add\1(?=[\s/>])/i.test(tag) && /\sdisabled(?=[\s=/>])/i.test(tag)) return true;
+  }
+  return false;
+}
+
 // PRC-03 — stock status in structured data agrees with the page.
 export const checkAvailabilityMatch: CheckFn = (s) => {
   const base = { checkId: "PRC-03", googleRef: REF.misrepresentation, shopifyFix: `${FIX.products} (inventory)` };
@@ -83,7 +95,7 @@ export const checkAvailabilityMatch: CheckFn = (s) => {
     const allOut = avail.every((a) => /outofstock|soldout|discontinued/.test(a));
     const allIn = avail.every((a) => /instock/.test(a));
     const soldOutText = /\b(sold out|out of stock|currently unavailable)\b/i.test(textOf(p.html));
-    const buyDisabled = /name\s*=\s*["']add["'][^>]*\bdisabled\b/i.test(p.html);
+    const buyDisabled = buyButtonDisabled(p.html);
     if (allOut && !soldOutText) issues.push(`${pathOf(p)}: structured data says out of stock, the page doesn't say so`);
     if (allIn && buyDisabled) issues.push(`${pathOf(p)}: structured data says in stock, but the buy button is disabled`);
   }
