@@ -4,9 +4,10 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Form, data, useActionData, useLoaderData, useNavigation } from "react-router";
 
+import { Icon } from "../components/site/Icon";
+import { SiteShell, cx } from "../components/site/SiteShell";
+import site from "../components/site/site.module.css";
 import prisma from "../db.server";
-
-import styles from "./scan/styles.module.css";
 
 export const meta: MetaFunction = () => [
   { title: "Did Google finish your review?" },
@@ -58,63 +59,91 @@ export default function OutcomePage() {
 
   if (!loaded.found) {
     return (
-      <main className={styles.page}>
-        <h1 className={styles.h1}>This link is no longer valid</h1>
-        <p className={styles.lede}>It may have expired or been typed incorrectly. Nothing was recorded.</p>
-      </main>
+      <SiteShell>
+        <div className={cx(site.container, site.utility)}>
+          <div className={site.utilityCard}>
+            <span className={cx(site.utilityIcon, site.utilityIcon_na)}>
+              <Icon name="minusCircle" size={24} />
+            </span>
+            <h1 className={site.utilityTitle}>This link is no longer valid</h1>
+            <p className={site.muted}>It may have expired or been typed incorrectly. Nothing was recorded.</p>
+          </div>
+        </div>
+      </SiteShell>
     );
   }
 
   if (result?.ok) {
     return (
-      <main className={styles.page}>
-        <div className={styles.thanks} role="status">
-          <h1 className={styles.h1}>Thanks, your answer is saved</h1>
-          <p>
-            You answered: <strong>{ANSWERS[result.answer]}</strong>.{" "}
-            {result.answer === "pending"
-              ? "Reviews can take up to 2 weeks or longer. You can come back to this link later and update your answer."
-              : "You can change it by opening this link again."}
-          </p>
-          <p className={styles.muted}>
-            We only use answers as counts (for example, how many people were reinstated). We never publish your email or
-            your store.
-          </p>
+      <SiteShell>
+        <div className={cx(site.container, site.utility)}>
+          <div className={site.utilityCard} role="status">
+            <span className={cx(site.utilityIcon, site.utilityIcon_pass)}>
+              <Icon name="checkCircle" size={24} />
+            </span>
+            <h1 className={site.utilityTitle}>Thanks, your answer is saved</h1>
+            <p>
+              You answered: <strong>{ANSWERS[result.answer]}</strong>.{" "}
+              {result.answer === "pending"
+                ? "Reviews can take up to 2 weeks or longer. You can come back to this link later and update your answer."
+                : "You can change it by opening this link again."}
+            </p>
+            <p className={site.small}>
+              We only use answers as counts (for example, how many people were reinstated). We never publish your email
+              or your store.
+            </p>
+          </div>
         </div>
-      </main>
+      </SiteShell>
     );
   }
 
   const order: Answer[] = loaded.picked
     ? [loaded.picked, ...(Object.keys(ANSWERS) as Answer[]).filter((a) => a !== loaded.picked)]
     : (Object.keys(ANSWERS) as Answer[]);
+  const busy = nav.state !== "idle";
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.h1}>Did Google finish reviewing your Merchant Center account?</h1>
-        <p className={styles.lede}>One click. This tells us what happened after the fixes, nothing else.</p>
-        {loaded.previous && (
-          <p className={styles.muted}>
-            Your last answer was <strong>{ANSWERS[loaded.previous]}</strong>. Pick again to update it.
-          </p>
-        )}
-      </header>
-      <Form method="post">
-        {order.map((a) => (
-          <p key={a}>
-            <button className={styles.button} type="submit" name="answer" value={a} disabled={nav.state !== "idle"}>
-              {ANSWERS[a]}
-            </button>
-          </p>
-        ))}
-      </Form>
-      {result && !result.ok && <p className={styles.error}>{result.error}</p>}
-      <footer className={styles.footer}>
-        <p className={styles.small}>
-          Independent tool, not affiliated with Google. Google alone decides on reviews and reinstatement.
-        </p>
-      </footer>
-    </main>
+    <SiteShell>
+      <div className={cx(site.container, site.utility)}>
+        <div className={site.utilityCard}>
+          <span className={cx(site.utilityIcon, site.utilityIcon_info)}>
+            <Icon name="clipboard" size={24} />
+          </span>
+          <h1 className={site.utilityTitle}>Did Google finish reviewing your Merchant Center account?</h1>
+          <p className={site.muted}>One click. This tells us what happened after the fixes, nothing else.</p>
+          {loaded.previous && (
+            <p className={site.small}>
+              Your last answer was <strong>{ANSWERS[loaded.previous]}</strong>. Pick again to update it.
+            </p>
+          )}
+          <Form method="post" className={site.choices}>
+            {order.map((a) => (
+              <button
+                key={a}
+                className={cx(
+                  site.btn,
+                  a === loaded.picked ? site.btnPrimary : site.btnSecondary,
+                  site.btnLg,
+                  site.btnBlock,
+                )}
+                type="submit"
+                name="answer"
+                value={a}
+                disabled={busy}
+              >
+                {ANSWERS[a]}
+              </button>
+            ))}
+          </Form>
+          {result && !result.ok && (
+            <div role="alert" className={cx(site.callout, site.callout_fail)}>
+              <Icon name="alertTriangle" />
+              <p>{result.error}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </SiteShell>
   );
 }
