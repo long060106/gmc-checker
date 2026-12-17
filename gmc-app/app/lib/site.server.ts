@@ -9,8 +9,8 @@ export function siteOrigin(request: Request): string {
 
 /** Public pages for the sitemap and IndexNow, with the date their content last changed. */
 export const PUBLIC_PAGES: Array<{ path: string; lastmod: string }> = [
-  { path: "/scan", lastmod: "2026-11-23" },
-  { path: "/guides/gmc-misrepresentation-shopify", lastmod: "2026-11-23" },
+  { path: "/scan", lastmod: "2026-12-16" },
+  { path: "/guides/gmc-misrepresentation-shopify", lastmod: "2026-12-16" },
   { path: "/privacy", lastmod: "2026-11-21" },
 ];
 
