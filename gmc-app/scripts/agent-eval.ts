@@ -175,7 +175,10 @@ function report(results: Result[], seconds: number) {
 async function main() {
   // .env may hold the API key. Only that key is read: the rest of .env (database settings) stays out.
   if (!process.env.ANTHROPIC_API_KEY && existsSync(".env")) {
-    const key = parseEnv(readFileSync(".env", "utf8")).ANTHROPIC_API_KEY;
+    const raw = readFileSync(".env");
+    // Windows PowerShell writes UTF-16 with `>`, and a byte-order mark with -Encoding utf8.
+    const text = raw[0] === 0xff && raw[1] === 0xfe ? raw.toString("utf16le") : raw.toString("utf8");
+    const key = parseEnv(text.replace(/^\uFEFF/, "")).ANTHROPIC_API_KEY;
     if (key) process.env.ANTHROPIC_API_KEY = key;
   }
   let client: Anthropic;
