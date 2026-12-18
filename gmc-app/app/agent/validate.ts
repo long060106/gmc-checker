@@ -4,6 +4,7 @@
 /** Lowercase, one space, plain dashes and quotes, so "Insufficient  contact\nInformation" still matches. */
 export function normalize(s: string): string {
   return s
+    .normalize("NFC") // "ữ" typed as one character or as u + two accents
     .toLowerCase()
     .replace(/[‐-―−]/g, "-")
     .replace(/[‘’]/g, "'")
@@ -53,4 +54,26 @@ export function outcomeClaims(text: string): string[] {
 export function placeholderMismatch(text: string, listed: string[]): string[] {
   const found = [...text.matchAll(/\[FILL IN:[^\]]*\]/g)].map((m) => m[0]);
   return [...found.filter((f) => !listed.includes(f)), ...listed.filter((l) => !found.includes(l))];
+}
+
+export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Facts a policy draft can state: amounts, percentages, time periods, email addresses.
+const FACT_PATTERNS: RegExp[] = [
+  /[$€£]\s?\d[\d.,]*/g,
+  /\b\d[\d.,]*\s?%/g,
+  /\b\d[\d.,]*(?:\s?(?:-|to)\s?\d[\d.,]*)?\s+(?:business |working |calendar )?(?:days?|weeks?|months?|hours?|years?)\b/g,
+  /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
+];
+
+/** Amounts, percentages, time periods and emails in a draft that its sources don't contain. */
+export function inventedFacts(draft: string, sources: string): string[] {
+  const src = normalize(sources);
+  const text = normalize(draft.replace(/\[FILL IN:[^\]]*\]/g, " ")); // placeholders are the right answer for a missing fact
+  const facts = FACT_PATTERNS.flatMap((re) => [...text.matchAll(re)].map((m) => m[0].replace(/[.,]+$/, "")));
+  return [...new Set(facts)].filter((f) => {
+    if (f.includes("@")) return !src.includes(f);
+    const numbers = f.match(/\d+(?:[.,]\d+)*/g) ?? [];
+    return numbers.some((n) => !new RegExp(`(?<![\\d.,])${escapeRe(n)}(?!\\d)`).test(src));
+  });
 }

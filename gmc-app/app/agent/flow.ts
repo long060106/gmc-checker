@@ -2,9 +2,7 @@
 //   notice → matchIssues → planCase → [pause ↔ resumeDecision] → full scan + workers → report → review
 import { PLAYBOOKS, PLAYBOOK_BY_ID } from "./playbooks";
 import type { Playbook, PlaybookMode, ResumeRule, WorkerId } from "./types";
-import { normalize } from "./validate";
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+import { escapeRe, normalize } from "./validate";
 
 // One whole-word pattern per issue name, built once.
 const NAME_PATTERNS = PLAYBOOKS.flatMap((pb) =>
@@ -34,10 +32,13 @@ export function matchIssues(notice: string): IssueMatch {
     (h) => !hits.some((o) => o.id !== h.id && o.start <= h.start && o.end >= h.end && o.end - o.start > h.end - h.start),
   );
   kept.sort((a, b) => a.start - b.start);
-  const found = [...new Set(kept.map((h) => h.id))];
-  // A part replaces its broader parent ("Misrepresentation: Unreliable claims" → MIS-CLAIMS only).
-  const ids = found.filter((id) => !found.some((other) => PLAYBOOK_BY_ID[other]?.parent === id));
+  const ids = dropParents([...new Set(kept.map((h) => h.id))]);
   return ids.length ? { ids, via: "names" } : { ids: [], via: "worker" };
+}
+
+/** A part replaces its broader parent ("Misrepresentation: Unreliable claims" → MIS-CLAIMS only). */
+export function dropParents(ids: string[]): string[] {
+  return ids.filter((id) => !ids.some((other) => PLAYBOOK_BY_ID[other]?.parent === id));
 }
 
 // Egregious issues first (the merchant should know before spending time), then merchant actions, then site fixes.

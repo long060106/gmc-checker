@@ -37,7 +37,9 @@ export const IDENTITY_FIELDS = ["business_name", "address", "phone", "email", "s
 export type IdentityField = (typeof IDENTITY_FIELDS)[number];
 
 export const CLAIM_TYPES = ["health", "results", "endorsement", "scarcity", "discount", "other"] as const;
+export type ClaimType = (typeof CLAIM_TYPES)[number];
 export const TEMPLATE_TYPES = ["placeholder", "lorem", "other_business"] as const;
+export type TemplateType = (typeof TEMPLATE_TYPES)[number];
 
 type Schema = Record<string, unknown>;
 const str = (description?: string): Schema => (description ? { type: "string", description } : { type: "string" });
@@ -160,7 +162,7 @@ SECTION says which section. FACTS is what the merchant told Fixlog. CURRENT is t
 - Return the section text and the list of every [FILL IN: ...] you left, copied exactly.
 This is a template for the merchant to check, not legal advice.`,
     output: obj({ text: str(), placeholders: list(str("A [FILL IN: ...] copied exactly from text")) }),
-    validators: ["placeholders_listed"],
+    validators: ["placeholders_listed", "facts_from_input", "no_outcome_claims"],
   },
   {
     id: "summarize_changes",

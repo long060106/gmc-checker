@@ -19,7 +19,7 @@ export type WorkerId =
   | "draft_policy"
   | "summarize_changes";
 
-export type ValidatorId = "quotes_exist" | "ids_known" | "no_outcome_claims" | "placeholders_listed";
+export type ValidatorId = "quotes_exist" | "ids_known" | "no_outcome_claims" | "placeholders_listed" | "facts_from_input";
 
 export interface Step {
   text: string; // what the merchant does, in plain English

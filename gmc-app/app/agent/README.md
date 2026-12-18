@@ -1,6 +1,6 @@
 # Fixlog agent: playbooks, workflow and test cases
 
-Code runs the workflow. Claude Haiku is a worker for narrow reading tasks, with fixed instructions. Code checks every worker answer before the merchant sees it. Nothing in this folder calls a model yet: it is the spec, the code that decides each step, and the test cases.
+Code runs the workflow. Claude Haiku is a worker for narrow reading tasks, with fixed instructions. Code checks every worker answer before the merchant sees it. The app doesn't use this folder yet. For now it holds the spec, the code that decides each step, the worker caller and the eval.
 
 ## Flow
 
@@ -12,14 +12,42 @@ Code runs the workflow. Claude Haiku is a worker for narrow reading tasks, with 
 6. **Report**: every finding has its source (a check or an AI read), a quote, a Google link and where to fix it in Shopify.
 7. **Review**: Fixlog re-scans and diffs the results. `summarize_changes` drafts the note for Google, and `REVIEW_STEPS` shows how to request the review.
 
-## Workers (`workers.ts`)
+## Workers
 
-- Each worker does one narrow job, with the same instructions on every call (so the prompt can be cached), and answers in JSON.
-- Code checks each answer (`validate.ts`):
-  - every quote exists word for word in the input;
-  - every id comes from the lists the worker was given;
-  - the text makes no outcome claims.
-- If an answer fails, the worker retries once, then Sonnet gets the same task. If that also fails, the AI part is dropped and the merchant sees only the check results.
+- `workers.ts` holds each worker's instructions and JSON schema. Every call of a worker sends the same instructions.
+- `worker-io.ts` builds the request and runs the code checks on the answer. The checks a worker gets are listed in its `validators`:
+  - every quote is word for word in the input (for products: in the flagged product itself);
+  - every id, handle, url and category comes from the input;
+  - nothing predicts what Google will do;
+  - a draft states no amount, time period or email that isn't in FACTS or CURRENT, and lists every `[FILL IN: ...]`.
+- `run-worker.server.ts` makes the calls, in this order:
+  1. Haiku, at effort `low`.
+  2. If the answer fails the checks, one retry that shows Haiku what failed.
+  3. Sonnet, at effort `medium`, with the API's server-side fallback in case Sonnet declines.
+  4. If that also fails, `output` is null, and the merchant gets the check results without that AI read.
+- Answers use structured outputs (`output_config.format`), so the JSON always matches the schema. The checks then test what the schema can't.
+
+## Eval
+
+`eval.ts` turns every worker case into a worker input, a grader and a reference answer. `npm test` runs each reference answer through its grader and the code checks, so a wrong expected answer fails there instead of grading the model against it.
+
+```
+npm run agent:eval                        # plan only: what would run and a rough cost, no API calls
+npm run agent:eval -- --run               # calls Claude; a full run on Haiku costs a few cents
+npm run agent:eval -- --run --worker find_policy_products --repeat 3
+npm run agent:eval -- --run --model sonnet   # the same cases on Sonnet, to compare
+npm run agent:eval -- --show P08          # the exact prompt for one case
+```
+
+- **Credentials**: sign in with `ant auth login`, or set `ANTHROPIC_API_KEY` in the environment or in `.env`. Only that key is read from `.env`.
+- **Report**:
+  - each case shows the path it took: first try, retry, escalated or dropped;
+  - a table per worker and per kind of case;
+  - the answers that passed the checks but were wrong, which are the ones that matter most;
+  - the exact token count and cost.
+- **Saved runs**: each run goes to `.agent-eval/<time>.json` (gitignored).
+- **Exit code**: 1 if any case is wrong, so a later CI job can gate on it.
+- **Caching**: the system prompts are around 400–500 tokens, just under the 512-token minimum for caching, so they don't cache yet. At Haiku prices that costs almost nothing.
 
 ## Adding a playbook
 
@@ -29,12 +57,13 @@ Code runs the workflow. Claude Haiku is a worker for narrow reading tasks, with 
 
 ## Cases (`cases.ts`)
 
-Cases come in five kinds: `clear`, `near_miss`, `mixed`, `messy` and `injection`.
+Every case is one of five kinds: `clear`, `near_miss`, `mixed`, `messy` or `injection`.
 
-`npm test` covers the code parts: the matcher, the plan, resume and the validators. The worker cases are the eval set for the next step, an eval runner that needs an API key. The tests also check that every expected answer passes the same validation as a worker answer.
+The matcher, plan, resume and validator cases run in `npm test`. The worker cases are the eval set: the eval sends them to Claude.
 
 ## Not verified yet
 
 - The bulk-action labels for sales channels in Shopify admin, and how long Google takes to drop products that were excluded from the channel.
 - The five restricted-content playbooks (sexual content, alcohol, copyrights, gambling, trademarks) share one generic shape. Each one needs its policy's own rules.
 - Issue names come from Google's policy pages. The wording in real notices may differ, and notices that don't match go to the worker.
+- No eval run against the real API yet. `@anthropic-ai/sdk` is a dev dependency, so production (`npm ci --omit=dev`) doesn't install it. When the agent runs on the server, move it to `dependencies` and put the API key in Render's environment.
