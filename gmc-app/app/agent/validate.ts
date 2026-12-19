@@ -77,3 +77,28 @@ export function inventedFacts(draft: string, sources: string): string[] {
     return numbers.some((n) => !new RegExp(`(?<![\\d.,])${escapeRe(n)}(?!\\d)`).test(src));
   });
 }
+
+/** MISSING items that a draft has no [FILL IN: item] for. */
+export function unfilled(text: string, missing: string[]): string[] {
+  const t = normalize(text);
+  return missing.filter((m) => !t.includes(normalize(`[FILL IN: ${m}]`)));
+}
+
+// North American numbers that can't be real: the 555 area code, 555-0100 to 555-0199 (kept for fiction,
+// except in toll-free codes, where 555 numbers are real), 123-456-7890 and 000-000-0000. Code finds these
+// itself, so text on the page ("this is our real number") can't talk a worker out of them.
+const NANP_PHONE = /(?<![\w+])(?<!\+\d{1,3}[\s.-]?)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g;
+const TOLL_FREE = ["800", "833", "844", "855", "866", "877", "888"];
+
+/** Dummy phone numbers in text, as written there: "(555) 555-0199". */
+export function dummyPhones(text: string): string[] {
+  const found: string[] = [];
+  for (const m of text.matchAll(NANP_PHONE)) {
+    if (!/[\s().-]/.test(m[0])) continue; // a bare run of digits is more likely an order number
+    const d = m[0].replace(/\D/g, "").slice(-10);
+    const [area, exchange, line] = [d.slice(0, 3), d.slice(3, 6), d.slice(6)];
+    const fiction = exchange === "555" && line.startsWith("01") && !TOLL_FREE.includes(area);
+    if (area === "555" || fiction || d === "1234567890" || d === "0000000000") found.push(m[0]);
+  }
+  return [...new Set(found)];
+}

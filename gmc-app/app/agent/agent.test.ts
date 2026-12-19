@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHECK_INFO } from "../engine/run";
 import {
+  DRAFT_CASES,
   FIND_CASES,
   IDENTITY_CASES,
   NOTICE_CASES,
@@ -12,8 +13,9 @@ import {
 } from "./cases";
 import { matchIssues, planCase, resumeDecision } from "./flow";
 import { PLAYBOOKS, PLAYBOOK_BY_ID, REVIEW_STEPS } from "./playbooks";
-import { missingQuotes, outcomeClaims, placeholderMismatch, unknownIds } from "./validate";
-import { HAIKU, WORKER_RULES, WORKERS } from "./workers";
+import { dummyPhones, missingQuotes, outcomeClaims, placeholderMismatch, unknownIds } from "./validate";
+import { missingTerms, SECTION_TERMS, TERM_LABELS, type WorkerOutputs } from "./worker-io";
+import { HAIKU, TERM_FIELDS, WORKER_RULES, WORKERS, type TermField } from "./workers";
 
 const sorted = (a: string[]) => [...a].sort();
 const HELP_PAGE = /^https:\/\/(support\.google\.com|help\.shopify\.com)\//;
@@ -138,6 +140,36 @@ describe("validators", () => {
     expect(placeholderMismatch("Email [FILL IN: email] within [FILL IN: days] days.", ["[FILL IN: email]", "[FILL IN: days]"])).toEqual([]);
     expect(placeholderMismatch("Email [FILL IN: email].", [])).toEqual(["[FILL IN: email]"]);
     expect(placeholderMismatch("Email us.", ["[FILL IN: email]"])).toEqual(["[FILL IN: email]"]);
+  });
+
+  it("finds dummy phone numbers and leaves real ones alone", () => {
+    expect(dummyPhones("Call (555) 555-0199 or +1 512 555 0123. Fax 123-456-7890.")).toEqual(["(555) 555-0199", "+1 512 555 0123", "123-456-7890"]);
+    expect(dummyPhones("Call 1-800-555-0199, (512) 555-1234 or +49 301 555 0123. Order 5555550199.")).toEqual([]);
+  });
+});
+
+// read_policy_terms on CURRENT: true = stated specifically, false = stated vaguely, left out = not stated.
+const termsOf = (fields: Partial<Record<TermField, boolean>>) =>
+  Object.fromEntries(
+    TERM_FIELDS.map((f) => [f, f in fields ? { value: "x", quote: "x", specific: fields[f] === true } : { value: "not stated", quote: "", specific: false }]),
+  ) as WorkerOutputs["read_policy_terms"]["terms"];
+
+describe("draft inputs", () => {
+  it("MISSING: the section's terms that FACTS doesn't answer and CURRENT doesn't state specifically", () => {
+    expect(missingTerms("Shipping policy", { ships_from: "Austin, Texas" })).toEqual(["shipping costs", "delivery times"]);
+    expect(missingTerms("Return and refund policy", { return_window: "30 days from delivery" }, termsOf({ refund_method: true, refund_timing: false }))).toEqual([
+      "how to start a return",
+      "who pays for return shipping",
+      "how many days refunds take",
+    ]);
+  });
+
+  it("draft cases send the MISSING that code would send", () => {
+    for (const c of DRAFT_CASES) {
+      const labels: string[] = SECTION_TERMS[c.input.SECTION].map((f) => TERM_LABELS[f]);
+      for (const m of c.input.MISSING) expect(labels, c.id).toContain(m);
+      if (!c.input.CURRENT.trim()) expect(c.input.MISSING, c.id).toEqual(missingTerms(c.input.SECTION, c.input.FACTS));
+    }
   });
 });
 

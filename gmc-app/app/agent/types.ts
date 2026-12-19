@@ -19,7 +19,14 @@ export type WorkerId =
   | "draft_policy"
   | "summarize_changes";
 
-export type ValidatorId = "quotes_exist" | "ids_known" | "no_outcome_claims" | "placeholders_listed" | "facts_from_input";
+export type ValidatorId =
+  | "quotes_exist"
+  | "ids_known"
+  | "no_outcome_claims"
+  | "placeholders_listed"
+  | "facts_from_input"
+  | "missing_filled" // a draft has a [FILL IN: ...] for every MISSING term
+  | "dummy_phones_listed"; // template text lists every dummy phone number code finds
 
 export interface Step {
   text: string; // what the merchant does, in plain English

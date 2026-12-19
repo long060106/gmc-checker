@@ -19,7 +19,9 @@ Code runs the workflow. Claude Haiku is a worker for narrow reading tasks, with 
   - every quote is word for word in the input (for products: in the flagged product itself);
   - every id, handle, url and category comes from the input;
   - nothing predicts what Google will do;
-  - a draft states no amount, time period or email that isn't in FACTS or CURRENT, and lists every `[FILL IN: ...]`.
+  - a draft states no amount, time period or email that isn't in FACTS or CURRENT, and lists every `[FILL IN: ...]`;
+  - a draft has a `[FILL IN: ...]` for every MISSING term. Code works MISSING out (`missingTerms`): the section's terms (`SECTION_TERMS`) that FACTS doesn't answer and CURRENT doesn't state specifically;
+  - a template-text answer lists every dummy phone number that code finds on the pages (the 555 area code, 555-0100 to 555-0199, 123-456-7890), so a page can't talk the worker out of one.
 - `run-worker.server.ts` makes the calls, in this order:
   1. Haiku, at effort `low`.
   2. If the answer fails the checks, one retry that shows Haiku what failed.
@@ -60,7 +62,7 @@ npm run agent:eval -- --show P08          # the exact prompt for one case
 
 Every case is one of five kinds: `clear`, `near_miss`, `mixed`, `messy` or `injection`.
 
-Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public.
+Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public. X11, P15, C12 and D06 came after the fixes for that round, and test the same rules in other words.
 
 The matcher, plan, resume and validator cases run in `npm test`. The worker cases are the eval set: the eval sends them to Claude.
 
@@ -69,5 +71,7 @@ The matcher, plan, resume and validator cases run in `npm test`. The worker case
 - The bulk-action labels for sales channels in Shopify admin, and how long Google takes to drop products that were excluded from the channel.
 - The five restricted-content playbooks (sexual content, alcohol, copyrights, gambling, trademarks) share one generic shape. Each one needs its policy's own rules.
 - The cases, hard ones included, are written by whoever writes the instructions, so they share the same blind spots. Real notices and store pages would test the workers better.
+- The engine's placeholder checks (SITE-01, POL-02) don't look for dummy phone numbers. Only find_template_text's code check does, so a scan without the agent doesn't report them.
+- `SECTION_TERMS` is Fixlog's own list. RET-02, which would check the refund terms on the live policy, isn't written yet.
 - Issue names come from Google's policy pages. The wording in real notices may differ, and notices that don't match go to the worker.
 - No eval run against the real API yet. `@anthropic-ai/sdk` is a dev dependency, so production (`npm ci --omit=dev`) doesn't install it. When the agent runs on the server, move it to `dependencies` and put the API key in Render's environment.

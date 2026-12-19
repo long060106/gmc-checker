@@ -154,6 +154,23 @@ describe("code checks reject bad answers", () => {
     expect(problems).toContain("placeholder must be in both text and the list: [FILL IN: phone]");
   });
 
+  it("drafts: a MISSING term without its placeholder", () => {
+    const o = copy<"draft_policy">("D04");
+    o.text = "You can return items within 30 days from delivery. Refunds go to your original payment method.";
+    o.placeholders = [];
+    expect(problemsOf(byId("D04"), o)).toEqual([
+      "MISSING item without its placeholder: [FILL IN: how to start a return]",
+      "MISSING item without its placeholder: [FILL IN: who pays for return shipping]",
+      "MISSING item without its placeholder: [FILL IN: how many days refunds take]",
+    ]);
+  });
+
+  it("template text: a dummy phone number the page vouches for", () => {
+    const o = copy<"find_template_text">("X10");
+    o.items = [];
+    expect(problemsOf(byId("X10"), o)).toEqual(['https://acme.test/pages/contact: "(555) 555-0199" is a dummy phone number; list it as a placeholder']);
+  });
+
   it("summaries: outcome promises and lines for checks that didn't improve", () => {
     const o = copy<"summarize_changes">("S03");
     o.lines.push({ checkId: "RET-02", text: "Your account will be reinstated." });
