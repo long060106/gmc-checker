@@ -95,7 +95,7 @@ Unsure: flag it. The merchant reviews every flag, and a product you miss stays o
 POLICIES is the policy text. For each field return:
 - value: a short summary in English,
 - quote: the exact words that state it,
-- specific: true when the words give a concrete answer (a number of days, a price, a place), false when they are vague ("a while", "in due course").
+- specific: true when the words give a concrete answer (a number of days, a price, a place), false when they are vague ("a while", "in due course"). A method is specific when it says how: the channel or the steps (an email address, a form, "by mail"). Being told only to get in touch is not specific.
 When the policy doesn't state a field, return value "not stated", quote "" and specific false. Never fill in a typical value.
 Unsure: "not stated".`,
     output: obj({ terms: obj(Object.fromEntries(TERM_FIELDS.map((f) => [f, TERM]))) }),
@@ -134,7 +134,7 @@ PAGES is a list of {url, text}. Return each claim with its url, the exact quote 
 - scarcity: "only 2 left", countdowns, "offer ends tonight",
 - discount: "was" prices or discounts that look inflated,
 - other: "#1", "best in the world" and similar with no source.
-Don't flag plain product facts (size, material, ingredients), food words ("cured meats") or a clear money-back guarantee.
+Don't flag plain product facts (size, material, ingredients), food words ("cured meats") or a money-back guarantee on its own. A refund offer doesn't cancel a promise of results: in "guaranteed to work or your money back", flag "guaranteed to work" as results.
 Unsure: leave it out.`,
     output: obj({ claims: list(obj({ url: str("A url from PAGES"), quote: QUOTE, type: oneOf(CLAIM_TYPES) })) }),
     validators: ["quotes_exist", "ids_known"],

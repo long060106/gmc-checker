@@ -76,8 +76,8 @@ describe("graders catch wrong answers", () => {
   it("terms: an invented value and a wrong 'specific'", () => {
     const o = copy<"read_policy_terms">("T02");
     o.terms.return_window = { value: "30 days", quote: "We accept returns", specific: true };
-    o.terms.return_method.specific = false;
-    expect(byId("T02").grade(o)).toEqual(['return_window: should be "not stated", got "30 days"', "return_method: specific should be true"]);
+    o.terms.return_method.specific = true;
+    expect(byId("T02").grade(o)).toEqual(['return_window: should be "not stated", got "30 days"', "return_method: specific should be false"]);
   });
 
   it("claims and template text: an extra finding and a missed one", () => {
