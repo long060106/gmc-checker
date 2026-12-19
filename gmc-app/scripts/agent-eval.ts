@@ -8,7 +8,7 @@
 //   npm run agent:eval -- --run --model sonnet                → the same cases on Sonnet, to compare
 //   npm run agent:eval -- --show P08          → prints the exact prompt for one case
 //
-// More flags: --kind injection, --no-retry, --no-escalate, --concurrency 4.
+// More flags: --kind injection, --hard (only the cases marked hard), --no-retry, --no-escalate, --concurrency 4.
 // Credentials: `ant auth login`, or ANTHROPIC_API_KEY in the environment or in .env (only that key is read).
 // Each run is saved to .agent-eval/<time>.json (gitignored), so two runs can be compared.
 import Anthropic from "@anthropic-ai/sdk";
@@ -37,6 +37,7 @@ const workers = list("--worker");
 for (const w of workers ?? []) if (!(w in WORKERS)) fail(`Unknown worker "${w}". Workers: ${Object.keys(WORKERS).join(", ")}`);
 const caseIds = list("--case");
 const kind = arg("--kind");
+const hardOnly = flag("--hard");
 const effort = (arg("--effort") ?? "low") as Effort;
 if (!["low", "medium", "high"].includes(effort)) fail("--effort must be low, medium or high");
 const modelArg = arg("--model");
@@ -47,7 +48,7 @@ if (!(repeat >= 1 && concurrency >= 1)) fail("--repeat and --concurrency must be
 const opts: RunOptions = { model, effort, retry: !flag("--no-retry"), escalate: !flag("--no-escalate") };
 
 const items = EVAL_ITEMS.filter(
-  (i) => (!workers || workers.includes(i.job.worker)) && (!caseIds || caseIds.includes(i.id)) && (!kind || i.kind === kind),
+  (i) => (!workers || workers.includes(i.job.worker)) && (!caseIds || caseIds.includes(i.id)) && (!kind || i.kind === kind) && (!hardOnly || i.hard),
 );
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -109,6 +110,7 @@ interface Result {
   id: string;
   worker: WorkerId;
   kind: string;
+  hard: boolean;
   rep: number;
   path: "first try" | "retry" | "escalated" | "dropped" | "error";
   correct: boolean;
@@ -121,7 +123,7 @@ interface Result {
 
 async function runOne(client: Anthropic, i: EvalItem, rep: number): Promise<Result> {
   const started = Date.now();
-  const base = { id: i.id, worker: i.job.worker, kind: i.kind, rep };
+  const base = { id: i.id, worker: i.job.worker, kind: i.kind, hard: i.hard, rep };
   try {
     const run = await runWorker((p) => client.beta.messages.create(p), i.job.worker, i.job.input, opts);
     const a = run.attempts;
@@ -147,6 +149,11 @@ function report(results: Result[], seconds: number) {
     );
   }
   console.log(`\nBy kind: ${[...group(results, (r) => r.kind)].map(([k, rs]) => `${k} ${count(rs, (r) => r.correct)}/${rs.length}`).join(" · ")}`);
+  const hard = results.filter((r) => r.hard);
+  const rest = results.filter((r) => !r.hard);
+  if (hard.length) {
+    console.log(`Hard cases: ${count(hard, (r) => r.correct)}/${hard.length}${rest.length ? ` · the others: ${count(rest, (r) => r.correct)}/${rest.length}` : ""}`);
+  }
   const inTokens = sum(attempts.map((a) => a.usage.input + a.usage.cacheWrite + a.usage.cacheRead));
   console.log(
     `\nCorrect: ${count(results, (r) => r.correct)}/${results.length} (first try ${count(results, (r) => r.correct && r.path === "first try")}).` +
@@ -160,7 +167,7 @@ function report(results: Result[], seconds: number) {
   const wrong = results.filter((r) => !r.correct);
   if (wrong.length) console.log("\nNot correct:");
   for (const r of wrong) {
-    console.log(`  ${r.id} ${r.worker} (${r.kind}, ${r.path})${repeat > 1 ? ` #${r.rep}` : ""}`);
+    console.log(`  ${r.id} ${r.worker} (${r.kind}${r.hard ? ", hard" : ""}, ${r.path})${repeat > 1 ? ` #${r.rep}` : ""}`);
     for (const d of r.error ? [r.error] : r.differences) console.log(`    - ${d}`);
     r.attempts.forEach((a, n) => {
       if (a.problems.length) console.log(`    attempt ${n + 1} (${a.model}) rejected: ${a.problems.join("; ")}`);

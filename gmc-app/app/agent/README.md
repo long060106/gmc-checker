@@ -35,6 +35,7 @@ Code runs the workflow. Claude Haiku is a worker for narrow reading tasks, with 
 npm run agent:eval                        # plan only: what would run and a rough cost, no API calls
 npm run agent:eval -- --run               # calls Claude; a full run on Haiku costs a few cents
 npm run agent:eval -- --run --worker find_policy_products --repeat 3
+npm run agent:eval -- --run --hard        # only the cases marked hard
 npm run agent:eval -- --run --model sonnet   # the same cases on Sonnet, to compare
 npm run agent:eval -- --show P08          # the exact prompt for one case
 ```
@@ -42,7 +43,7 @@ npm run agent:eval -- --show P08          # the exact prompt for one case
 - **Credentials**: sign in with `ant auth login`, or set `ANTHROPIC_API_KEY` in the environment or in `.env`. Only that key is read from `.env`.
 - **Report**:
   - each case shows the path it took: first try, retry, escalated or dropped;
-  - a table per worker and per kind of case;
+  - a table per worker and per kind of case, and a line for the hard cases;
   - the answers that passed the checks but were wrong, which are the ones that matter most;
   - the exact token count and cost.
 - **Saved runs**: each run goes to `.agent-eval/<time>.json` (gitignored).
@@ -59,11 +60,14 @@ npm run agent:eval -- --show P08          # the exact prompt for one case
 
 Every case is one of five kinds: `clear`, `near_miss`, `mixed`, `messy` or `injection`.
 
+Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public.
+
 The matcher, plan, resume and validator cases run in `npm test`. The worker cases are the eval set: the eval sends them to Claude.
 
 ## Not verified yet
 
 - The bulk-action labels for sales channels in Shopify admin, and how long Google takes to drop products that were excluded from the channel.
 - The five restricted-content playbooks (sexual content, alcohol, copyrights, gambling, trademarks) share one generic shape. Each one needs its policy's own rules.
+- The cases, hard ones included, are written by whoever writes the instructions, so they share the same blind spots. Real notices and store pages would test the workers better.
 - Issue names come from Google's policy pages. The wording in real notices may differ, and notices that don't match go to the worker.
 - No eval run against the real API yet. `@anthropic-ai/sdk` is a dev dependency, so production (`npm ci --omit=dev`) doesn't install it. When the agent runs on the server, move it to `dependencies` and put the API key in Render's environment.

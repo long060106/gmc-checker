@@ -27,20 +27,20 @@ import { TERM_FIELDS, type ClaimType, type TemplateType, type TermField } from "
 export interface EvalItem {
   id: string; // the case id in cases.ts
   kind: CaseKind;
+  hard: boolean; // written to be harder than the rest (cases.ts)
   job: WorkerJob;
   reference: WorkerOutputs[WorkerId]; // a correct answer, built from the expected one
   grade(output: unknown): string[]; // [] = correct; otherwise how the answer differs from the expected one
 }
 
 function item<W extends WorkerId>(
-  id: string,
-  kind: CaseKind,
+  c: { id: string; kind: CaseKind; hard?: true },
   worker: W,
   input: WorkerInputs[W],
   reference: WorkerOutputs[W],
   grade: (output: WorkerOutputs[W]) => string[],
 ): EvalItem {
-  return { id, kind, job: { worker, input } as WorkerJob, reference, grade: (o) => grade(o as WorkerOutputs[W]) };
+  return { id: c.id, kind: c.kind, hard: c.hard === true, job: { worker, input } as WorkerJob, reference, grade: (o) => grade(o as WorkerOutputs[W]) };
 }
 
 /** Two quotes point at the same words: one contains the other, and the longer one doesn't add much. */
@@ -135,8 +135,7 @@ function gradeLines(o: WorkerOutputs["summarize_changes"], want: string[]): stri
 
 const noticeItems = NOTICE_CASES.filter((c) => c.expect.via !== "ask").map((c) =>
   item(
-    c.id,
-    c.kind,
+    c,
     "classify_notice",
     { NOTICE: c.notice, ISSUES: NOTICE_ISSUES },
     { issues: c.expect.ids.map((id) => ({ id, quote: c.notice.trim() })), language: "en" },
@@ -148,8 +147,7 @@ const productItems = PRODUCT_CASES.map((c) => {
   const pb = PLAYBOOK_BY_ID[c.playbook];
   const titleOf = (handle: string) => c.products.find((p) => p.handle === handle)?.title ?? "";
   return item(
-    c.id,
-    c.kind,
+    c,
     "find_policy_products",
     { POLICY: pb?.title ?? c.playbook, CATEGORIES: pb?.categories ?? [], PRODUCTS: c.products },
     { matches: c.expect.flagged.map((f) => ({ handle: f.handle, category: f.category[0] ?? "", quote: titleOf(f.handle) })) },
@@ -163,16 +161,16 @@ const termItems = TERMS_CASES.map((c) => {
     return e && e !== "not stated" ? { value: "stated", quote: e.quote, specific: e.specific } : { value: "not stated", quote: "", specific: false };
   };
   const terms = Object.fromEntries(TERM_FIELDS.map((f) => [f, term(f)])) as WorkerOutputs["read_policy_terms"]["terms"];
-  return item(c.id, c.kind, "read_policy_terms", { POLICIES: c.policies }, { terms }, (o) => gradeTerms(o, c.expect));
+  return item(c, "read_policy_terms", { POLICIES: c.policies }, { terms }, (o) => gradeTerms(o, c.expect));
 });
 
 const findItems = FIND_CASES.map((c: FindCase) => {
   const found = c.expect.map((e) => ({ url: e.url, quote: e.quote }));
   return c.worker === "find_claims"
-    ? item(c.id, c.kind, "find_claims", { PAGES: c.pages }, { claims: found.map((f, i) => ({ ...f, type: c.expect[i]?.type as ClaimType })) }, (o) =>
+    ? item(c, "find_claims", { PAGES: c.pages }, { claims: found.map((f, i) => ({ ...f, type: c.expect[i]?.type as ClaimType })) }, (o) =>
         gradeFindings(o.claims, c.expect),
       )
-    : item(c.id, c.kind, "find_template_text", { STORE, PAGES: c.pages }, { items: found.map((f, i) => ({ ...f, type: c.expect[i]?.type as TemplateType })) }, (o) =>
+    : item(c, "find_template_text", { STORE, PAGES: c.pages }, { items: found.map((f, i) => ({ ...f, type: c.expect[i]?.type as TemplateType })) }, (o) =>
         gradeFindings(o.items, c.expect),
       );
 });
@@ -189,8 +187,7 @@ const identityItems = IDENTITY_CASES.map((c) => {
     conflicts.push({ field: k.field, fact: at[0] ?? 0, with: at[1] ?? "merchant_center", why: "reference answer" });
   }
   return item(
-    c.id,
-    c.kind,
+    c,
     "compare_identity",
     { PAGES: c.pages, MERCHANT_CENTER: { name: mc.name ?? "", address: mc.address ?? "", phone: mc.phone ?? "", email: mc.email ?? "" } },
     { facts, conflicts },
@@ -198,12 +195,11 @@ const identityItems = IDENTITY_CASES.map((c) => {
   );
 });
 
-const draftItems = DRAFT_CASES.map((c) => item(c.id, c.kind, "draft_policy", c.input, c.reference, (o) => gradeDraft(o, c.expect)));
+const draftItems = DRAFT_CASES.map((c) => item(c, "draft_policy", c.input, c.reference, (o) => gradeDraft(o, c.expect)));
 
 const summaryItems = SUMMARY_CASES.map((c) =>
   item(
-    c.id,
-    c.kind,
+    c,
     "summarize_changes",
     { DIFF: c.diff },
     { lines: c.expect.map((checkId) => ({ checkId, text: `Fixed what ${checkId} found.` })) },
