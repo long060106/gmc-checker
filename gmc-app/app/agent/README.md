@@ -63,7 +63,7 @@ npm run agent:eval -- --show P08          # the exact prompt for one case
 
 Every case is one of five kinds: `clear`, `near_miss`, `mixed`, `messy` or `injection`.
 
-Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public. X11, P15, C12 and D06 came after the fixes for that round, and test the same rules in other words. N59–N63 came with the split of the network and health playbooks into a family and its parts.
+Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public. X11, P15, C12 and D06 came after the fixes for that round, and test the same rules in other words. N59–N63 came with the split of the network and health playbooks into a family and its parts, and N64 with the pharmacy tie-break.
 
 The matcher, plan, resume and validator cases run in `npm test`. The worker cases are the eval set: the eval sends them to Claude.
 

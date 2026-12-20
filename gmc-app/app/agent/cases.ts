@@ -200,6 +200,14 @@ export const NOTICE_CASES: NoticeCase[] = [
       "We found two problems: some of your products contain ingredients that Google doesn't allow, and your store sells prescription drugs without asking for a prescription.",
     expect: { ids: ["RES-HEALTH", "RES-PHARMACY"], via: "worker" },
   },
+  {
+    id: "N64",
+    kind: "messy",
+    hard: true, // prescription drugs without Google's certification: the pharmacy tie-break must not make it egregious
+    notice:
+      "Some of your products are prescription medicines. Only online pharmacies that Google has certified can show prescription drugs. Apply for certification, or stop sending these products.",
+    expect: { ids: ["RES-HEALTH"], via: "worker" },
+  },
 ];
 
 // ── Products under a policy (find_policy_products) ───────────────────────────────────────────────

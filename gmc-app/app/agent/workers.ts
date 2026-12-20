@@ -69,6 +69,7 @@ NOTICE is the text. ISSUES is a list of {id, title, names}.
 - For each issue you pick, quote the words in NOTICE that name or describe it.
 - An issue titled "(no part named)" is for a notice that names the policy but none of its parts. If NOTICE names or describes a part, pick the part.
 - Malicious code that someone put on a hacked site makes it a compromised site. Malicious software means the store itself spreads harmful software.
+- Prescription drugs sold without asking for a prescription, or to places where the store isn't licensed, make it an unauthorized pharmacy. A store that only lacks Google's certification to show prescription drugs falls under prescription and behind-the-counter drugs.
 - If NOTICE names no issue on the list (for example a welcome email or an approval), return an empty list.
 Unsure: leave the issue out. The merchant can still pick it from the list.`,
     output: obj({
