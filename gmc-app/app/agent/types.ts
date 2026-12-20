@@ -45,7 +45,9 @@ export interface Playbook {
   id: string;
   title: string;
   family: "misrepresentation" | "prohibited" | "restricted" | "practices" | "site" | "other";
-  parent?: string; // a broader playbook this one replaces when both match ("Misrepresentation: Unreliable claims")
+  // A broader playbook this one replaces when both match ("Misrepresentation: Unreliable claims"). A parent holds only the
+  // family's own names, with a title ending "(no part named)", so dropping it never loses a part the notice named.
+  parent?: string;
   issueNames: string[]; // how Google names the issue, lowercase; matched as whole words in the notice
   policyRef: string; // Google's page for the policy
   egregious: boolean | "some" | "unverified"; // as Google's policy page states it; "some" = only some parts

@@ -120,6 +120,49 @@ function restricted(id: string, title: string, issueNames: string[], ref: string
   };
 }
 
+// Healthcare and medicines: the family playbook (no part named) and its parts share these.
+const HEALTH_CATEGORIES = [
+  "Prescription and behind-the-counter drugs",
+  "Over-the-counter medication",
+  "Unapproved substances",
+  "Abortion",
+  "Birth control products",
+  "Pet pharmaceuticals",
+  "HIV home tests",
+];
+const PHARMACY_CATEGORIES = [
+  "Prescription drugs offered without a prescription",
+  "Prescription drugs sold to places where the store isn't licensed",
+  "Prescription opioid painkillers",
+];
+const HEALTH_RULES: Step[] = [
+  {
+    text: "Prescription drugs: online pharmacies must be accredited (LegitScript, NABP or .pharmacy) and then apply for Google certification. Only the US and Canada are allowed.",
+    source: SRC.healthcare,
+  },
+  {
+    text: "Over-the-counter medicine is allowed in the US without certification. Other countries have their own rules on Google's page.",
+    source: SRC.healthcare,
+  },
+  { text: "Unapproved substances are mostly not allowed. Stop sending them to Google.", source: SRC.healthcare },
+];
+const HEALTH_RESUME: ResumeRule = {
+  autoCheck: "flagged_products_gone",
+  askMerchant: "Some flagged products are still on your store. Did you stop sending them to Google, or do they meet the rules for your country?",
+};
+const HEALTH_LIMITS = [CATALOG_LIMIT, "Rules differ by country. Fixlog doesn't check country rules."];
+
+// Abuse of the network: the family playbook (no part named) and its non-egregious parts share these.
+const NETWORK_WARNED: Step = {
+  text: "Compromised sites, unwanted software and unfair advantage get a warning at least 7 days before any suspension.",
+  source: SRC.network,
+};
+const COMPROMISED_FIX: Step = {
+  text: "For a compromised site: remove code or apps you didn't add, and check your theme for scripts you don't recognize.",
+  source: "inference",
+};
+const NO_MALWARE_SCAN = "Fixlog can't scan your site for malware.";
+
 export const PLAYBOOKS: Playbook[] = [
   // ── Misrepresentation ──────────────────────────────────────────────────────────────────────────
   {
@@ -444,12 +487,37 @@ export const PLAYBOOKS: Playbook[] = [
 
   // ── Restricted content: allowed under rules ─────────────────────────────────────────────────────
   {
+    id: "RES-HEALTH-GENERAL",
+    title: "Healthcare and medicines (no part named)",
+    family: "restricted",
+    issueNames: ["healthcare and medicines", "healthcare & medicines"],
+    policyRef: SRC.healthcare,
+    egregious: "some",
+    mode: "pause_for_merchant",
+    checks: ["CLM-01"],
+    workers: ["find_policy_products"],
+    categories: [...HEALTH_CATEGORIES, ...PHARMACY_CATEGORIES],
+    steps: [
+      {
+        text: "Your notice doesn't say which part of this policy Google found, so Fixlog looks for products in every part.",
+        source: "inference",
+      },
+      ...HEALTH_RULES,
+      {
+        text: "Unauthorized pharmacies and prescription opioid painkillers are egregious: accounts are suspended without warning. For the other parts, Google sends a warning at least 7 days before any suspension.",
+        source: SRC.healthcare,
+      },
+      ...STOP_SENDING,
+    ],
+    resume: HEALTH_RESUME,
+    limits: HEALTH_LIMITS,
+  },
+  {
     id: "RES-HEALTH",
     title: "Healthcare and medicines",
     family: "restricted",
+    parent: "RES-HEALTH-GENERAL",
     issueNames: [
-      "healthcare and medicines",
-      "healthcare & medicines",
       "unapproved substances",
       "prescription and behind-the-counter drugs",
       "over-the-counter medication",
@@ -458,54 +526,31 @@ export const PLAYBOOKS: Playbook[] = [
       "hiv home tests",
     ],
     policyRef: SRC.healthcare,
-    egregious: "some",
+    egregious: false,
     mode: "pause_for_merchant",
     checks: ["CLM-01"],
     workers: ["find_policy_products"],
-    categories: [
-      "Prescription and behind-the-counter drugs",
-      "Over-the-counter medication",
-      "Unapproved substances",
-      "Abortion",
-      "Birth control products",
-      "Pet pharmaceuticals",
-      "HIV home tests",
-    ],
+    categories: HEALTH_CATEGORIES,
     steps: [
-      {
-        text: "Prescription drugs: online pharmacies must be accredited (LegitScript, NABP or .pharmacy) and then apply for Google certification. Only the US and Canada are allowed.",
-        source: SRC.healthcare,
-      },
-      {
-        text: "Over-the-counter medicine is allowed in the US without certification. Other countries have their own rules on Google's page.",
-        source: SRC.healthcare,
-      },
-      { text: "Unapproved substances are mostly not allowed. Stop sending them to Google.", source: SRC.healthcare },
+      ...HEALTH_RULES,
       warned(SRC.healthcare),
       ...STOP_SENDING,
     ],
-    resume: {
-      autoCheck: "flagged_products_gone",
-      askMerchant: "Some flagged products are still on your store. Did you stop sending them to Google, or do they meet the rules for your country?",
-    },
-    limits: [CATALOG_LIMIT, "Rules differ by country. Fixlog doesn't check country rules."],
+    resume: HEALTH_RESUME,
+    limits: HEALTH_LIMITS,
   },
   {
     id: "RES-PHARMACY",
     title: "Unauthorized pharmacies or prescription opioids",
     family: "restricted",
-    parent: "RES-HEALTH",
+    parent: "RES-HEALTH-GENERAL",
     issueNames: ["unauthorized pharmacies", "promotion of unauthorized pharmacies", "prescription opioid painkillers"],
     policyRef: SRC.healthcare,
     egregious: true,
     mode: "appeal_only",
     checks: [],
     workers: ["find_policy_products"],
-    categories: [
-      "Prescription drugs offered without a prescription",
-      "Prescription drugs sold to places where the store isn't licensed",
-      "Prescription opioid painkillers",
-    ],
+    categories: PHARMACY_CATEGORIES,
     steps: [
       egregious(SRC.healthcare),
       {
@@ -529,19 +574,42 @@ export const PLAYBOOKS: Playbook[] = [
 
   // ── Prohibited practices ───────────────────────────────────────────────────────────────────────
   {
-    id: "PRA-NETWORK",
-    title: "Abuse of the network",
+    id: "PRA-NETWORK-GENERAL",
+    title: "Abuse of the network (no part named)",
     family: "practices",
+    issueNames: ["abuse of the network", "abusing the shopping network"],
+    policyRef: SRC.network,
+    egregious: "some",
+    mode: "fix_on_site",
+    checks: ["SITE-02", "SITE-04"],
+    workers: [],
+    steps: [
+      {
+        text: "Your notice doesn't name a part of this policy. Each part has its own rules on Google's page: compromised sites, unwanted software, unfair advantage, low-value listings, circumventing systems, linked accounts and malicious software.",
+        source: SRC.network,
+      },
+      NETWORK_WARNED,
+      {
+        text: "Circumventing systems, linked accounts and malicious software are egregious: accounts are suspended without warning.",
+        source: SRC.network,
+      },
+      COMPROMISED_FIX,
+    ],
+    limits: [NO_MALWARE_SCAN],
+  },
+  {
+    id: "PRA-NETWORK",
+    title: "Compromised sites, unwanted software, unfair advantage or low-value listings",
+    family: "practices",
+    parent: "PRA-NETWORK-GENERAL",
     issueNames: [
-      "abuse of the network",
-      "abusing the shopping network",
       "compromised sites",
       "unwanted software",
       "unfair advantage",
       "low-value listings",
     ],
     policyRef: SRC.network,
-    egregious: "some",
+    egregious: "unverified", // the 7-day warning is on record for the first three parts only
     mode: "fix_on_site",
     checks: ["SITE-02", "SITE-04"],
     workers: [],
@@ -550,22 +618,16 @@ export const PLAYBOOKS: Playbook[] = [
         text: "Find the part your notice names: compromised sites, unwanted software, unfair advantage and low-value listings each have their own rules on Google's page.",
         source: SRC.network,
       },
-      {
-        text: "Compromised sites, unwanted software and unfair advantage get a warning at least 7 days before any suspension.",
-        source: SRC.network,
-      },
-      {
-        text: "For a compromised site: remove code or apps you didn't add, and check your theme for scripts you don't recognize.",
-        source: "inference",
-      },
+      NETWORK_WARNED,
+      COMPROMISED_FIX,
     ],
-    limits: ["Fixlog can't scan your site for malware."],
+    limits: [NO_MALWARE_SCAN],
   },
   {
     id: "PRA-EGREGIOUS",
     title: "Circumventing systems, linked accounts or malicious software",
     family: "practices",
-    parent: "PRA-NETWORK",
+    parent: "PRA-NETWORK-GENERAL",
     issueNames: ["circumventing systems", "linked account suspension", "malicious software"],
     policyRef: SRC.network,
     egregious: true,

@@ -56,13 +56,14 @@ npm run agent:eval -- --show P08          # the exact prompt for one case
 
 - Every step needs a `source`: a Google or Shopify help URL, or `"inference"` when it is Fixlog's own advice.
 - `pause_for_merchant` and `appeal_only` playbooks need a `resume` rule.
+- A playbook that others name as `parent` holds only the family's own names, with a title ending "(no part named)". Code drops the parent whenever one of its parts is found, so every part goes in a child (see `MIS-GENERAL`, `PRA-NETWORK-GENERAL`, `RES-HEALTH-GENERAL`).
 - Add at least one notice case to `cases.ts`, or the tests fail.
 
 ## Cases (`cases.ts`)
 
 Every case is one of five kinds: `clear`, `near_miss`, `mixed`, `messy` or `injection`.
 
-Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public. X11, P15, C12 and D06 came after the fixes for that round, and test the same rules in other words.
+Cases marked `hard: true` came after the first eval, where Haiku got 79 of 81 cases right through Claude Code subagents. They look for where the workers break: long inputs, other languages, matches by meaning only, and subtler injections. The report counts them on their own line. All names and data in the cases are made up, because the repository is public. X11, P15, C12 and D06 came after the fixes for that round, and test the same rules in other words. N59–N63 came with the split of the network and health playbooks into a family and its parts.
 
 The matcher, plan, resume and validator cases run in `npm test`. The worker cases are the eval set: the eval sends them to Claude.
 

@@ -67,6 +67,8 @@ const TASKS: Array<Omit<WorkerTask, "model" | "escalateTo">> = [
 NOTICE is the text. ISSUES is a list of {id, title, names}.
 - Pick an issue only if NOTICE names it or clearly describes it, in any language. Don't guess from the kind of store.
 - For each issue you pick, quote the words in NOTICE that name or describe it.
+- An issue titled "(no part named)" is for a notice that names the policy but none of its parts. If NOTICE names or describes a part, pick the part.
+- Malicious code that someone put on a hacked site makes it a compromised site. Malicious software means the store itself spreads harmful software.
 - If NOTICE names no issue on the list (for example a welcome email or an approval), return an empty list.
 Unsure: leave the issue out. The merchant can still pick it from the list.`,
     output: obj({

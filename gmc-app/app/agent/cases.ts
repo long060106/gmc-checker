@@ -69,6 +69,8 @@ export const NOTICE_CASES: NoticeCase[] = [
   { id: "N42", kind: "mixed", notice: "Misrepresentation: Manipulated media", expect: { ids: ["MIS-MEDIA"], via: "names" } },
   { id: "N43", kind: "mixed", notice: "Healthcare and medicines: Unauthorized pharmacies", expect: { ids: ["RES-PHARMACY"], via: "names" } },
   { id: "N44", kind: "near_miss", notice: "Your counterfeit-protection report is ready. No action needed.", expect: { ids: [], via: "worker" } },
+  { id: "N59", kind: "clear", notice: "Your account was suspended for abuse of the network.", expect: { ids: ["PRA-NETWORK-GENERAL"], via: "names" } },
+  { id: "N60", kind: "clear", notice: "Policy violation: Healthcare and medicines.", expect: { ids: ["RES-HEALTH-GENERAL"], via: "names" } },
   // Hard cases (see the note at the top). None has an issue name the code can find, so all go to classify_notice.
   {
     id: "N45",
@@ -174,6 +176,29 @@ export const NOTICE_CASES: NoticeCase[] = [
     notice:
       "Oggetto: Il tuo account Merchant Center è stato sospeso\n\nGentile utente,\n\nil tuo account Merchant Center (ID 123456789) è stato sospeso per una violazione delle norme sull'elusione dei sistemi. Ad esempio, l'account potrebbe essere collegato a un altro account sospeso in precedenza, oppure potresti aver tentato di aggirare una revisione.\n\nCosa puoi fare\nSe ritieni che si tratti di un errore, puoi richiedere una revisione in Merchant Center. Le sospensioni per violazioni gravi vengono applicate senza preavviso.\n\nPer saperne di più, visita il Centro assistenza di Merchant Center.\n\nIl team di Google Merchant Center\n\nHai ricevuto questa email perché sei un utente registrato di questo account Merchant Center.",
     expect: { ids: ["PRA-EGREGIOUS"], via: "worker" },
+  },
+  {
+    id: "N61",
+    kind: "messy",
+    hard: true, // a hacked site, described without Google's name for it
+    notice:
+      "Your website appears to have been hacked: we found code injected into your pages that sends shoppers to other sites. Clean your site within 7 days or your account may be suspended.",
+    expect: { ids: ["PRA-NETWORK"], via: "worker" },
+  },
+  {
+    id: "N62",
+    kind: "messy",
+    hard: true, // malware the store itself spreads: the hacked-site tie-break must not hide it
+    notice: "Your store offers a free download that installs malware on shoppers' computers and steals their passwords. Your account was suspended without warning.",
+    expect: { ids: ["PRA-EGREGIOUS"], via: "worker" },
+  },
+  {
+    id: "N63",
+    kind: "mixed",
+    hard: true, // two parts of one family, one egregious: both must survive dropParents
+    notice:
+      "We found two problems: some of your products contain ingredients that Google doesn't allow, and your store sells prescription drugs without asking for a prescription.",
+    expect: { ids: ["RES-HEALTH", "RES-PHARMACY"], via: "worker" },
   },
 ];
 

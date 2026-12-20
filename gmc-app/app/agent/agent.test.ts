@@ -11,7 +11,7 @@ import {
   RESUME_CASES,
   TERMS_CASES,
 } from "./cases";
-import { matchIssues, planCase, resumeDecision } from "./flow";
+import { dropParents, matchIssues, planCase, resumeDecision } from "./flow";
 import { PLAYBOOKS, PLAYBOOK_BY_ID, REVIEW_STEPS } from "./playbooks";
 import { dummyPhones, missingQuotes, outcomeClaims, placeholderMismatch, unknownIds } from "./validate";
 import { missingTerms, SECTION_TERMS, TERM_LABELS, type WorkerOutputs } from "./worker-io";
@@ -73,6 +73,12 @@ describe("playbook library", () => {
     const covered = new Set(NOTICE_CASES.flatMap((c) => c.expect.ids));
     for (const p of PLAYBOOKS) if (p.issueNames.length) expect(covered.has(p.id), p.id).toBe(true);
   });
+
+  it("keeps parents to the family's own names, so a part that replaces one loses nothing", () => {
+    for (const id of new Set(PLAYBOOKS.flatMap((p) => (p.parent ? [p.parent] : [])))) {
+      expect(PLAYBOOK_BY_ID[id]?.title, id).toMatch(/\(no part named\)$/);
+    }
+  });
 });
 
 describe("workers", () => {
@@ -98,6 +104,12 @@ describe("matchIssues", () => {
     // Code never guesses: when no name matches, it returns nothing and the worker or the merchant decides.
     expect(sorted(got.ids)).toEqual(c.expect.via === "names" ? sorted(c.expect.ids) : []);
     for (const id of [...c.expect.ids, ...(c.expect.alsoOk ?? [])]) expect(PLAYBOOK_BY_ID[id], id).toBeDefined();
+  });
+
+  it("keeps two parts of one family, even when one is egregious, and drops the family", () => {
+    expect(dropParents(["RES-HEALTH-GENERAL", "RES-HEALTH", "RES-PHARMACY"])).toEqual(["RES-HEALTH", "RES-PHARMACY"]);
+    expect(matchIssues("Compromised sites. Malicious software.").ids).toEqual(["PRA-NETWORK", "PRA-EGREGIOUS"]);
+    expect(matchIssues("Abuse of the network: Circumventing systems.").ids).toEqual(["PRA-EGREGIOUS"]);
   });
 });
 
