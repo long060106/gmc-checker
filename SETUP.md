@@ -39,8 +39,8 @@ Tên miền: **`fixlog.me`** (từ 2026-11-23, miễn phí năm đầu qua nc.me
 - Có tên miền rồi thì đổi `CONTACT_EMAIL` sang `support@<domain>`.
 - **Địa chỉ bưu điện cho `MAIL_POSTAL_ADDRESS`:** luật CAN-SPAM bắt email thương mại phải có địa chỉ bưu điện thật. Nên dùng PO Box hoặc hộp thư ảo, đừng dùng địa chỉ nhà.
 
-## 4. Deploy miễn phí: Render (server) + Turso (database) [build now]
-Render free không có ổ đĩa giữ lại được (mỗi lần khởi động lại là mất file), nên database nằm ở Turso: SQLite trên cloud, free 5 GB. Cả hai không cần thẻ. (Phương án Fly cũ vẫn để trong `gmc-app/fly.toml` và `Dockerfile` nếu sau này muốn trả tiền.)
+## 4. Deploy: Render (server) + Turso (database) [build now]
+Server Render không có ổ đĩa giữ lại được (mỗi lần khởi động lại là mất file), nên database nằm ở Turso: SQLite trên cloud, free 5 GB, không cần thẻ. Render chạy gói trả phí rẻ nhất để server không ngủ (xem 4.3). (Phương án Fly cũ vẫn để trong `gmc-app/fly.toml` và `Dockerfile`.)
 
 **4.1 Turso (database)**
 1. Đăng ký tại turso.tech bằng GitHub.
@@ -61,7 +61,10 @@ Render free không có ổ đĩa giữ lại được (mỗi lần khởi độn
 4. Kiểm tra: mở `https://fixlog.me/scan` và scan thử `allbirds.com`.
 
 **4.3 Giữ server không ngủ**
-Render free tắt server sau 15 phút không có ai truy cập; lần mở sau phải đợi khoảng 1 phút. Người từ forum bấm link mà phải đợi 1 phút sẽ bỏ đi, làm sai kết quả test 7 ngày. Cách xử lý: đăng ký cron-job.org (free), tạo job gọi `https://gmc-checker-wgme.onrender.com/healthz` mỗi 10 phút (đã làm 2026-11-16; đừng dùng `/privacy`, trang đó quá lớn với cron-job.org). Render free cho 750 giờ/tháng, đủ cho 1 server chạy suốt tháng.
+Service Free của Render ngủ sau 15 phút không có request và mất khoảng 1 phút mới thức lại. Như vậy quá chậm cho webhook của Shopify và cho reviewer App Store, nên `render.yaml` đặt `plan: 0.5c-512mb`: gói trả phí rẻ nhất (0.5 CPU, 512 MB, $7/tháng theo render.com/pricing ngày 2026-12-19), không ngủ.
+- Workspace Render phải có thẻ thanh toán **trước** khi thay đổi này lên `main`.
+- Muốn đổi gói thì sửa `plan` trong `render.yaml`. Lần sync Blueprint sau sẽ ghi đè gói chọn trên dashboard.
+- Trước đó (từ 2026-11-16) server được giữ thức bằng job cron-job.org gọi `/healthz` mỗi 10 phút (đừng dùng `/privacy`, trang đó quá lớn với cron-job.org). Trên gói trả phí job này không cần nữa; tắt hay để đều được.
 
 **Hai app Shopify (tách từ 2026-11-16):**
 - **Dev:** `shopify.app.toml`, app "Long Nguyen" (client_id `414f8f…`). Đây là cấu hình mặc định; `npm run dev` chỉ dùng app này và đổi URL của nó sang tunnel.
@@ -88,7 +91,7 @@ Render free tắt server sau 15 phút không có ai truy cập; lần mở sau p
 
 ## 7. Test tín hiệu 7 ngày (phải là bạn, vì cần tài khoản forum) [build now]
 - **Đọc trước: [docs/traffic-week1.md](docs/traffic-week1.md).** Luật forum (Shopify Community board thường và Google Help Community cấm link /scan), 3 bản nháp trả lời, bài cho board Ask and Offer, link có gắn tag `?ref=`.
-- **Google Ads: [docs/google-ads-test.md](docs/google-ads-test.md).** Ping giữ server thức: cron-job.org gọi `https://gmc-checker-wgme.onrender.com/healthz` mỗi 10 phút.
+- **Google Ads: [docs/google-ads-test.md](docs/google-ads-test.md).** Ping giữ server thức: cron-job.org gọi `https://gmc-checker-wgme.onrender.com/healthz` mỗi 10 phút (không cần nữa từ khi lên gói trả phí, xem 4.3).
 - Đo mỗi tối: `npm run stats -- --since <ngày bắt đầu>`.
 - Trả lời bài trên Shopify Community, Merchant Center Help Community và Reddit, theo [research/2026-11-09-steps-4-7.md](research/2026-11-09-steps-4-7.md), Step 6.
 - Bản nháp bài hướng dẫn dùng lâu dài nằm ở [docs/forum-post-draft.md](docs/forum-post-draft.md).
