@@ -7,7 +7,7 @@ declare global {
 }
 
 // Two ways to reach the database:
-// - TURSO_DATABASE_URL set (production on Render's free tier, whose disk is wiped on every restart):
+// - TURSO_DATABASE_URL set (production on Render, whose disk is wiped on every restart):
 //   a hosted libSQL (SQLite-compatible) database at Turso, through Prisma's driver adapter.
 // - otherwise (local dev): the plain SQLite file in DATABASE_URL, e.g. file:dev.sqlite.
 export function createPrismaClient(): PrismaClient {

@@ -1,5 +1,8 @@
-# Render Blueprint: free web service for the public /scan checker.
-# Render's free tier has no persistent disk, so the database lives at Turso (free, SQLite-compatible).
+# Render Blueprint: the Fixlog web service (embedded Shopify app + public /scan page).
+# Plan 0.5c-512mb is the cheapest paid instance (0.5 CPU, 512 MB). A free service sleeps after 15 idle minutes and
+# takes about a minute to wake, too slow for Shopify webhooks and app review. Change the plan here, not in the
+# dashboard: the next Blueprint sync overwrites a plan set in the dashboard.
+# Render web services have no persistent disk unless one is added, so the database lives at Turso (SQLite-compatible).
 # On every start, render-start applies any new migrations to Turso, then starts the server.
 # Values marked `sync: false` are secrets: Render asks for them when you create the Blueprint.
 # Full steps: SETUP.md, section 4.
@@ -7,7 +10,7 @@ services:
   - type: web
     name: gmc-checker
     runtime: node
-    plan: free
+    plan: 0.5c-512mb
     rootDir: gmc-app
     buildCommand: npm ci && npx prisma generate && npm run build
     startCommand: npm run render-start
