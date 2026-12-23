@@ -13,6 +13,8 @@ import { parseResults, profileInput, scanShop } from "../lib/appscan.server";
 import { getPass } from "../lib/pass.server";
 import { PASS_DAYS, PASS_PRICE_USD, REFUND_DAYS, snapshotAllowed } from "../lib/pass";
 import { rateLimit } from "../lib/ratelimit.server";
+import { shopKey } from "../lib/shopkey.server";
+import { openPassword, sealPassword } from "../lib/storefront-password.server";
 import { CHECK_INFO, type CheckInfo } from "../engine/run";
 import type { Finding, Status } from "../engine/types";
 import { ALL_PASS_NOTE, allPassed, checkSummary, COOLDOWN, REVIEW_TIME } from "../lib/wording";
@@ -35,16 +37,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const plan = {
     passActive: pass.active,
     passUntil: pass.active ? pass.expiresAt : null,
-    hasStorefrontPassword: Boolean(profile?.storefrontPassword),
+    hasStorefrontPassword: Boolean(profile?.storefrontPassword && openPassword(profile.storefrontPassword, session.shop)),
     refundNote: priorRefunds > 0 ? "" : `, ${REFUND_DAYS}-day refund`, // the refund is once per store
   };
-  if (!profile?.shopKey) return { latest: null, askOutcome: [], rejected: null, hasGmcInfo, ...plan };
+  if (!profile?.shopKey) return { latest: null, askOutcome: [], rejected: null, hasGmcInfo, ...plan }; // never scanned
+  const key = shopKey(session.shop);
 
   const [scan, last] = await Promise.all([
     // In-app scans only: anyone can run a public /scan of this store and type any Merchant Center name.
-    prisma.scan.findFirst({ where: { shopKey: profile.shopKey, source: "app" }, orderBy: { createdAt: "desc" } }),
+    prisma.scan.findFirst({ where: { shopKey: key, source: "app" }, orderBy: { createdAt: "desc" } }),
     prisma.reviewAttempt.findFirst({
-      where: { shopKey: profile.shopKey },
+      where: { shopKey: key },
       orderBy: { attemptNo: "desc" },
       select: { attemptNo: true, outcome: true, snapshotScanId: true },
     }),
@@ -65,7 +68,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // For a pending attempt, outcomeAt = last time the merchant said "still waiting" (snooze).
   const attempts = await prisma.reviewAttempt.findMany({
     where: {
-      shopKey: profile.shopKey,
+      shopKey: key,
       outcome: "pending",
       requestedAt: { lte: new Date(now - ASK_AFTER_DAYS * DAY) },
       OR: [{ outcomeAt: null }, { outcomeAt: { lte: new Date(now - SNOOZE_DAYS * DAY) } }],
@@ -73,7 +76,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     orderBy: { requestedAt: "asc" },
     select: { id: true, attemptNo: true, requestedAt: true },
   });
-  const detail = scan ? await prisma.appScanDetail.findUnique({ where: { scanId: scan.id } }) : null;
+  const detail = scan ? await prisma.appScanDetail.findFirst({ where: { scanId: scan.id, shop: session.shop } }) : null;
   let latestFindings: Finding[] | null = null;
   try {
     latestFindings = detail ? (JSON.parse(detail.findings) as Finding[]) : null;
@@ -103,10 +106,9 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
 
   if (form.get("intent") === "outcome") {
     const answer = String(form.get("answer") ?? "");
-    const profile = await prisma.shopProfile.findUnique({ where: { shop: session.shop } });
-    const attempt = profile?.shopKey
-      ? await prisma.reviewAttempt.findFirst({ where: { id: String(form.get("attemptId") ?? ""), shopKey: profile.shopKey } })
-      : null;
+    const attempt = await prisma.reviewAttempt.findFirst({
+      where: { id: String(form.get("attemptId") ?? ""), shopKey: shopKey(session.shop) },
+    });
     if (!attempt || !["reinstated", "rejected", "pending"].includes(answer)) return { intent: "outcome", ok: false };
     await prisma.reviewAttempt.update({
       where: { id: attempt.id },
@@ -119,10 +121,11 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
   // Save (then scan) or remove the storefront password. It is only used to open the store for scans.
   if (form.get("intent") === "storefront-password") {
     const value = String(form.get("storefrontPassword") ?? "").trim().slice(0, 100);
+    const storefrontPassword = value ? sealPassword(value, session.shop) : null;
     await prisma.shopProfile.upsert({
       where: { shop: session.shop },
-      create: { shop: session.shop, storefrontPassword: value || null },
-      update: { storefrontPassword: value || null },
+      create: { shop: session.shop, storefrontPassword },
+      update: { storefrontPassword },
     });
     if (!value) return { intent: "password-removed", ok: true };
   }

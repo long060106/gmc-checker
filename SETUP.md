@@ -53,7 +53,7 @@ Server Render không có ổ đĩa giữ lại được (mỗi lần khởi đ�
 1. Đăng ký tại render.com bằng GitHub, cho phép Render đọc repo `gmc-checker`.
 2. New → **Blueprint** → chọn repo. Render đọc file `render.yaml` ở gốc repo và hỏi các giá trị bí mật:
    - `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`: từ 4.1.
-   - `SHOPKEY_SECRET`: tạo mới bằng `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. **Tạo một lần, giữ mãi**: đổi khóa là mọi shopKey cũ không còn khớp.
+   - `SHOPKEY_SECRET`: tạo mới bằng `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. **Tạo một lần, giữ mãi**: đổi khóa là mọi shopKey cũ không còn khớp, và storefront password đã lưu không mở được nữa (merchant phải nhập lại).
    - `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`: lấy bằng `npm run env -- show` trong `gmc-app`.
    - `SHOPIFY_APP_URL`: `https://fixlog.me` (trước 2026-11-23 là `https://gmc-checker-wgme.onrender.com`; `gmc-checker.onrender.com` là app của người khác).
    - `CONTACT_EMAIL`: để trống cho tới khi có domain.

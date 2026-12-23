@@ -34,7 +34,8 @@ model Session {
 }
 
 // ---------- Web checker + outcome log (see research/2026-11-09-steps-4-7.md, Step 5) ----------
-// Privacy: no store URL is stored. shopKey = HMAC-SHA256(hostname, SHOPKEY_SECRET).
+// Privacy: no store URL is stored. shopKey = HMAC-SHA256(hostname, SHOPKEY_SECRET), where hostname is the scanned
+// storefront for source "web" and the signed-in myshopify domain for source "app" (see app/lib/shopkey.server.ts).
 
 model Scan {
   id              String   @id @default(cuid())
@@ -111,13 +112,14 @@ model WaitlistEntry {
 // Never copied into the shared outcome tables. Deleted on shop/redact.
 model ShopProfile {
   shop                    String    @id
-  shopKey                 String? // HMAC of the storefront hostname, so shop/redact can also erase Scan/ReviewAttempt rows
+  shopKey                 String? // HMAC of the shop's myshopify domain; null until its first in-app scan
   gmcBusinessName         String?
   gmcPhone                String?
   gmcEmail                String?
   gmcAddress              String?
   // The storefront password (Online Store → Preferences), only if the merchant saves it, so scans can
-  // check a store that isn't launched yet. Cleared on uninstall; the row is deleted on shop/redact.
+  // check a store that isn't launched yet. Encrypted (app/lib/storefront-password.server.ts). Cleared on
+  // uninstall; the row is deleted on shop/redact.
   storefrontPassword      String?
   outcomeSharingConsentAt DateTime?
   updatedAt               DateTime  @updatedAt

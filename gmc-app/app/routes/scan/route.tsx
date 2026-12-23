@@ -98,9 +98,14 @@ export async function action({ request }: ActionFunctionArgs) {
     return data<ActionResult>({ intent: "scan", ok: false, error: "Something went wrong. Please try again." }, { status: 400 });
   }
   const intent = String(form.get("intent") ?? "scan");
-  if (intent === "waitlist") return joinWaitlist(form);
-  if (intent === "answer") return saveAnswer(form);
-  return runScan(request, form);
+  if (intent !== "waitlist" && intent !== "answer") return runScan(request, form);
+  // Both write to the database without a sign-in, so they are limited per network like scans.
+  if (!rateLimit(`form:${clientIp(request)}`, 30).ok) {
+    return intent === "answer"
+      ? data<ActionResult>({ intent, ok: false }, { status: 429 })
+      : data<ActionResult>({ intent, ok: false, error: "Too many requests from your network. Please try again in a few minutes." }, { status: 429 });
+  }
+  return intent === "waitlist" ? joinWaitlist(form) : saveAnswer(form);
 }
 
 async function runScan(request: Request, form: FormData) {

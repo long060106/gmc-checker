@@ -4,6 +4,8 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { refileOwnHistory } from "../lib/shophistory.server";
+import { shopKey } from "../lib/shopkey.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   // Verifies the HMAC; throws a 401 Response for requests that don't come from Shopify.
@@ -21,19 +23,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     case "SHOP_REDACT": {
       // Sent 48 hours after uninstall: erase everything we hold for this shop.
       // Every delete is a deleteMany, so a repeated webhook or missing rows never throw.
-      const profile = await db.shopProfile.findUnique({ where: { shop }, select: { shopKey: true } });
+      const key = shopKey(shop);
       await db.$transaction([
+        ...refileOwnHistory(db, shop, key), // first, while AppScanDetail still says which older rows are this shop's
         db.session.deleteMany({ where: { shop } }),
         db.appScanDetail.deleteMany({ where: { shop } }),
         db.refundRequest.deleteMany({ where: { shop } }),
-        ...(profile?.shopKey
-          ? [
-              db.reviewAttempt.deleteMany({ where: { shopKey: profile.shopKey } }), // AttemptFix rows cascade
-              // Explicit, in case the database doesn't enforce the cascade.
-              db.scanContext.deleteMany({ where: { scan: { shopKey: profile.shopKey } } }),
-              db.scan.deleteMany({ where: { shopKey: profile.shopKey } }),
-            ]
-          : []),
+        // Child rows explicitly, in case the database doesn't enforce the cascade.
+        db.attemptFix.deleteMany({ where: { attempt: { shopKey: key } } }),
+        db.reviewAttempt.deleteMany({ where: { shopKey: key } }),
+        db.scanContext.deleteMany({ where: { scan: { shopKey: key } } }),
+        db.scan.deleteMany({ where: { shopKey: key } }),
         db.shopProfile.deleteMany({ where: { shop } }),
       ]);
       break;
