@@ -11,7 +11,7 @@ export function siteOrigin(request: Request): string {
 export const PUBLIC_PAGES: Array<{ path: string; lastmod: string }> = [
   { path: "/scan", lastmod: "2026-12-16" },
   { path: "/guides/gmc-misrepresentation-shopify", lastmod: "2026-12-16" },
-  { path: "/privacy", lastmod: "2026-11-21" },
+  { path: "/privacy", lastmod: "2026-12-22" },
 ];
 
 export const INDEXNOW_KEY = "dfb2677f4ed7803304b32f9c59f7725f";

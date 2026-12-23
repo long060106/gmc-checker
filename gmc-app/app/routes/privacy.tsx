@@ -24,7 +24,7 @@ export default function Privacy() {
           <h1 className={site.pageTitle}>Privacy policy</h1>
           <p className={site.pageMeta}>
             <Icon name="clock" size={16} />
-            Last updated: November 25, 2026.
+            Last updated: December 22, 2026.
           </p>
         </div>
       </header>
@@ -68,7 +68,8 @@ export default function Privacy() {
             <li>
               <strong>Your shop&apos;s myshopify.com address and an access token</strong> issued by Shopify when you
               install the app, so the app can open inside your Shopify admin and use Shopify Billing. The app requests
-              no access scopes, so it cannot read your products, orders or customers.
+              no access scopes, so it cannot read your orders or customers. It sees your products only as your
+              storefront shows them to visitors.
             </li>
             <li>
               <strong>Three details from Shopify, nothing else:</strong> whether your store is a development store (so
@@ -82,8 +83,8 @@ export default function Privacy() {
             </li>
             <li>
               <strong>Your storefront password, only if you save it,</strong> so the scan can open a store that
-              isn&apos;t launched yet. It is only used to open your store for scans. You can remove it in the app at any
-              time, and it is deleted when you uninstall.
+              isn&apos;t launched yet. It is encrypted before it is stored and only used to open your store for scans. You
+              can remove it in the app at any time, and it is deleted when you uninstall.
             </li>
             <li>
               <strong>Scan results and findings,</strong> including short excerpts of your public pages that a finding

@@ -5,6 +5,7 @@ import type { Finding } from "../engine/types";
 import { parseResults } from "./appscan.server";
 import { LABELS } from "./labels";
 import type { KitFlagged, KitInput } from "./kit";
+import { shopKey } from "./shopkey.server";
 
 const title = (id: string) => CHECK_INFO[id]?.title ?? id;
 
@@ -19,12 +20,11 @@ function parseFindings(json: string | undefined): Finding[] {
 
 /** The kit for attempt `attemptNo` of this shop, or null if there is no such attempt. */
 export async function loadKit(shop: string, attemptNo: number): Promise<KitInput | null> {
-  const profile = await prisma.shopProfile.findUnique({ where: { shop }, select: { shopKey: true } });
-  if (!profile?.shopKey || !Number.isInteger(attemptNo) || attemptNo < 1) return null;
-  const shopKey = profile.shopKey;
+  if (!Number.isInteger(attemptNo) || attemptNo < 1) return null;
+  const key = shopKey(shop);
 
   const attempt = await prisma.reviewAttempt.findFirst({
-    where: { shopKey, attemptNo },
+    where: { shopKey: key, attemptNo },
     include: { fixes: true },
   });
   if (!attempt) return null;
@@ -32,9 +32,9 @@ export async function loadKit(shop: string, attemptNo: number): Promise<KitInput
   const [snapshot, baseline, detail, earlier] = await Promise.all([
     attempt.snapshotScanId ? prisma.scan.findUnique({ where: { id: attempt.snapshotScanId } }) : null,
     prisma.scan.findUnique({ where: { id: attempt.baselineScanId } }),
-    attempt.snapshotScanId ? prisma.appScanDetail.findUnique({ where: { scanId: attempt.snapshotScanId } }) : null,
+    attempt.snapshotScanId ? prisma.appScanDetail.findFirst({ where: { scanId: attempt.snapshotScanId, shop } }) : null,
     prisma.reviewAttempt.findMany({
-      where: { shopKey, attemptNo: { lt: attemptNo } },
+      where: { shopKey: key, attemptNo: { lt: attemptNo } },
       select: { attemptNo: true, requestedAt: true, outcome: true },
     }),
   ]);

@@ -15,6 +15,8 @@ export default async function handleRequest(
   reactRouterContext: EntryContext
 ) {
   addDocumentResponseHeaders(request, responseHeaders);
+  // After one visit, browsers only ever use HTTPS for this site.
+  responseHeaders.set("Strict-Transport-Security", "max-age=31536000");
   const userAgent = request.headers.get("user-agent");
   const callbackName = isbot(userAgent ?? '')
     ? "onAllReady"

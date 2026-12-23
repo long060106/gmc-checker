@@ -17,6 +17,7 @@ import { CHECK_INFO } from "../engine/run";
 import { LABELS } from "../lib/labels";
 import { shortDateIn } from "../lib/dates";
 import { COOLDOWN } from "../lib/wording";
+import { shopKey } from "../lib/shopkey.server";
 import { shopTimeZone } from "../lib/shop-timezone.server";
 
 const OUTCOME: Record<string, string> = { pending: "Waiting", reinstated: "Reinstated", rejected: "Rejected", unknown: "Unknown" };
@@ -27,10 +28,8 @@ const title = (id: string) => CHECK_INFO[id]?.title ?? id;
 
 /** Number of the next review attempt for this shop (1 if none recorded yet). */
 async function nextAttemptNo(shop: string): Promise<number> {
-  const profile = await prisma.shopProfile.findUnique({ where: { shop }, select: { shopKey: true } });
-  if (!profile?.shopKey) return 1;
   const last = await prisma.reviewAttempt.findFirst({
-    where: { shopKey: profile.shopKey },
+    where: { shopKey: shopKey(shop) },
     orderBy: { attemptNo: "desc" },
     select: { attemptNo: true },
   });
@@ -39,15 +38,12 @@ async function nextAttemptNo(shop: string): Promise<number> {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, admin } = await authenticate.admin(request);
-  const profile = await prisma.shopProfile.findUnique({ where: { shop: session.shop } });
   const [attempts, { pass }, timeZone] = await Promise.all([
-    profile?.shopKey
-      ? prisma.reviewAttempt.findMany({
-          where: { shopKey: profile.shopKey },
-          orderBy: { attemptNo: "desc" },
-          select: { attemptNo: true, requestedAt: true, label: true, outcome: true },
-        })
-      : Promise.resolve([]),
+    prisma.reviewAttempt.findMany({
+      where: { shopKey: shopKey(session.shop) },
+      orderBy: { attemptNo: "desc" },
+      select: { attemptNo: true, requestedAt: true, label: true, outcome: true },
+    }),
     getPass(admin, session.shop),
     shopTimeZone(admin),
   ]);
@@ -106,7 +102,10 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
   const earlier = previous?.snapshotScanId
     ? null
     : await prisma.scan.findMany({
-        where: { shopKey: res.shopKey, id: { not: snapshot.id } },
+        where: {
+          id: { not: snapshot.id },
+          OR: [{ shopKey: res.shopKey }, { shopKey: res.storefrontKey, source: "web" }],
+        },
         orderBy: { createdAt: "asc" },
         take: 50,
       });
