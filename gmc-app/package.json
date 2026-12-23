@@ -23,6 +23,7 @@
     "outcome:send": "tsx scripts/send-outcome-emails.ts",
     "refunds": "tsx scripts/refunds.ts",
     "stats": "tsx scripts/stats.ts",
+    "agent:eval": "tsx scripts/agent-eval.ts",
     "db:turso-migrate": "tsx scripts/turso-migrate.ts",
     "render-start": "npm run db:turso-migrate && npm run start"
   },
@@ -50,6 +51,7 @@
     "vite-tsconfig-paths": "^6.0.4"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@shopify/api-codegen-preset": "^2.0.0",
     "@shopify/cli": "^5.0.1",
     "@shopify/polaris-types": "1.0.1",
