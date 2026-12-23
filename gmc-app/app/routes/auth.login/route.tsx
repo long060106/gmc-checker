@@ -1,49 +1,14 @@
-import { useState } from "react";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Form, useActionData, useLoaderData } from "react-router";
+// Shopify's library expects something at /auth/login. The template's page asked merchants to type their shop
+// domain, which App Store requirement 2.3.1 forbids, so this route has no page and only redirects:
+// - with ?shop=…: on to Shopify's own install page for that shop;
+// - anything else: to the public storefront check.
+import type { LoaderFunctionArgs } from "react-router";
+import { redirect } from "react-router";
 
 import { login } from "../../shopify.server";
-import { loginErrorMessage } from "./error.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const errors = loginErrorMessage(await login(request));
-
-  return { errors };
+  // login() throws the redirect to Shopify. It only returns when the value isn't a Shopify shop.
+  if (new URL(request.url).searchParams.get("shop")) await login(request);
+  throw redirect("/scan");
 };
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const errors = loginErrorMessage(await login(request));
-
-  return {
-    errors,
-  };
-};
-
-export default function Auth() {
-  const loaderData = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
-  const [shop, setShop] = useState("");
-  const { errors } = actionData || loaderData;
-
-  return (
-    <>
-      <script src="https://cdn.shopify.com/shopifycloud/polaris.js" />
-      <s-page>
-        <Form method="post">
-        <s-section heading="Log in">
-          <s-text-field
-            name="shop"
-            label="Shop domain"
-            details="example.myshopify.com"
-            value={shop}
-            onChange={(e) => setShop(e.currentTarget.value)}
-            autocomplete="on"
-            error={errors.shop}
-          ></s-text-field>
-          <s-button type="submit">Log in</s-button>
-        </s-section>
-        </Form>
-      </s-page>
-    </>
-  );
-}
