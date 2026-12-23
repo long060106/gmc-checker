@@ -1,6 +1,7 @@
 // The merchant's Merchant Center business info, typed in by them.
 // Used by ID-01/ID-02 (business name) and CON-03 (phone, email, address must match the site).
 // Stays in ShopProfile for this shop only; never copied into shared outcome data.
+// The "Google asks" line below is the "Audit online store transparency" step on REF.requestReview (read 2026-12-22).
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
@@ -67,8 +68,8 @@ export default function GmcInfo() {
         <s-section heading="Copy these from Merchant Center → Settings → Business info">
           <s-stack direction="block" gap="base">
             <s-paragraph>
-              The scan checks that your storefront shows the same name, phone, email and address. Mismatches between the two
-              are a common reason for misrepresentation reviews to fail.
+              The scan checks that your storefront shows the same name, phone, email and address. Google asks you to make
+              sure business details like these match before you request a misrepresentation review.
             </s-paragraph>
             {result && !result.ok ? (
               <s-banner tone="critical">

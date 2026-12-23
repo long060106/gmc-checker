@@ -134,7 +134,7 @@ export default function Pass() {
       <s-section heading={`$${PASS_PRICE_USD} once, for ${PASS_DAYS} days`}>
         <s-stack direction="block" gap="base">
           <s-paragraph>
-            A suspension usually takes a few rounds of fix, request a review, wait. Scans are free and unlimited, and so
+            A suspension can take more than one round of fix, request a review, wait. Scans are free and unlimited, and so
             is the kit for your first request. The pass covers every request after that for {PASS_DAYS} days, with no
             subscription to remember to cancel.
           </s-paragraph>
