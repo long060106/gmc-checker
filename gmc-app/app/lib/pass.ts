@@ -20,7 +20,7 @@ export interface Purchase {
   id: string;
   name: string;
   status: string; // ACTIVE once the merchant approved it
-  test: boolean;
+  test: boolean; // no money moves; see passFromPurchases
   createdAt: string; // ISO
 }
 
@@ -30,19 +30,19 @@ export type PassStatus =
 
 /**
  * The pass is active if an approved purchase of the plan was made in the last PASS_DAYS days.
- * Test purchases count only on stores where test charges are expected (development stores),
- * so a test charge can never unlock a real store. Purchases in `revoked` (refund requested) never count.
+ * An approved test charge counts like any other. Only this app creates charges, and it asks for a test charge
+ * only where billingTestMode() says so; beyond that, Shopify itself decides which stores aren't billed. Its app
+ * reviewers' stores are such stores without being development stores, so refusing their test charges showed
+ * "No purchase was completed" after they had approved. Purchases in `revoked` (refund requested) never count.
  */
 export function passFromPurchases(
   purchases: Purchase[],
-  allowTest: boolean,
   now: Date = new Date(),
   revoked: ReadonlySet<string> = new Set(),
 ): PassStatus {
   let best: { expires: number; p: Purchase } | null = null;
   for (const p of purchases) {
     if (p.name !== PASS_PLAN || p.status !== "ACTIVE") continue;
-    if (p.test && !allowTest) continue;
     if (revoked.has(p.id)) continue;
     const created = Date.parse(p.createdAt);
     if (Number.isNaN(created)) continue;
@@ -61,6 +61,26 @@ export function passFromPurchases(
     : { active: false };
 }
 
+/** What to tell a merchant who came back from Shopify's approval page and has no active pass. */
+export type ReturnNotice = "declined" | "processing" | "refunded" | "unknown";
+
+/**
+ * `chargeId` is the ?charge_id=… Shopify adds to the return address; it stays there when the page is reloaded.
+ * `purchases` is null when Shopify couldn't be asked. Display only: nothing is unlocked from the address.
+ */
+export function returnNotice(
+  chargeId: string | null,
+  purchases: Purchase[] | null,
+  revoked: ReadonlySet<string> = new Set(),
+): ReturnNotice | null {
+  if (!chargeId) return null;
+  if (!purchases) return "unknown";
+  const p = purchases.find((x) => x.id.endsWith(`/${chargeId}`));
+  if (!p || p.status === "PENDING") return "processing";
+  if (revoked.has(p.id)) return "refunded";
+  return p.status === "ACTIVE" ? null : "declined"; // ACTIVE without a pass: its 60 days are over
+}
+
 /**
  * Whether the merchant can still ask for their money back on the current pass:
  * within REFUND_DAYS of buying, and only once per store (buy, use, refund, repeat is not a free plan).
@@ -70,9 +90,9 @@ export function refundable(pass: PassStatus, priorRefunds: number, now: Date = n
 }
 
 /**
- * Whether this shop's charges are test charges (and whether test purchases unlock the pass).
+ * Whether the app should ask Shopify for a test charge on this shop.
  * Development stores always use test charges. BILLING_TEST=true forces test charges everywhere, but only
- * outside production: on the live server a test charge must never unlock a real store.
+ * outside production: on the live server a real store must always be asked for a real charge.
  */
 export function billingTestMode(
   partnerDevelopment: boolean,

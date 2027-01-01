@@ -21,38 +21,37 @@ const buy = (over: Partial<Purchase> = {}): Purchase => ({
 
 describe("passFromPurchases", () => {
   it("is inactive with no purchases", () => {
-    expect(passFromPurchases([], false, NOW)).toEqual({ active: false });
+    expect(passFromPurchases([], NOW)).toEqual({ active: false });
   });
 
   it("is active for 60 days after an approved purchase", () => {
-    const s = passFromPurchases([buy({ createdAt: daysAgo(59) })], false, NOW);
+    const s = passFromPurchases([buy({ createdAt: daysAgo(59) })], NOW);
     expect(s.active).toBe(true);
     if (s.active) expect(s.expiresAt).toBe(new Date(NOW.getTime() + 24 * 3600_000).toISOString());
   });
 
   it("expires after 60 days", () => {
-    expect(passFromPurchases([buy({ createdAt: daysAgo(61) })], false, NOW).active).toBe(false);
+    expect(passFromPurchases([buy({ createdAt: daysAgo(61) })], NOW).active).toBe(false);
   });
 
   it("ignores purchases that were not approved", () => {
     for (const status of ["PENDING", "DECLINED", "EXPIRED", "CANCELLED"]) {
-      expect(passFromPurchases([buy({ status })], false, NOW).active).toBe(false);
+      expect(passFromPurchases([buy({ status })], NOW).active).toBe(false);
     }
   });
 
   it("ignores other plans", () => {
-    expect(passFromPurchases([buy({ name: "Something else" })], false, NOW).active).toBe(false);
+    expect(passFromPurchases([buy({ name: "Something else" })], NOW).active).toBe(false);
   });
 
-  it("never lets a test charge unlock a real store", () => {
-    expect(passFromPurchases([buy({ test: true })], false, NOW).active).toBe(false);
-    expect(passFromPurchases([buy({ test: true })], true, NOW).active).toBe(true);
+  it("counts an approved test charge, whatever the store", () => {
+    expect(passFromPurchases([buy({ test: true })], NOW)).toMatchObject({ active: true, test: true });
+    expect(passFromPurchases([buy({ test: true, status: "DECLINED" })], NOW).active).toBe(false);
   });
 
   it("uses the latest purchase when a merchant buys again", () => {
     const s = passFromPurchases(
       [buy({ id: "a", createdAt: daysAgo(70) }), buy({ id: "b", createdAt: daysAgo(10) })],
-      false,
       NOW,
     );
     expect(s.active && s.expiresAt).toBe(new Date(NOW.getTime() + 50 * 24 * 3600_000).toISOString());
@@ -62,12 +61,12 @@ describe("passFromPurchases", () => {
 describe("refunds", () => {
   it("revokes the pass as soon as a refund is requested", () => {
     const p = buy({ id: "gid://shopify/AppPurchaseOneTime/9" });
-    expect(passFromPurchases([p], false, NOW, new Set([p.id])).active).toBe(false);
+    expect(passFromPurchases([p], NOW, new Set([p.id])).active).toBe(false);
   });
 
   it("allows one refund within 7 days of buying", () => {
-    const fresh = passFromPurchases([buy({ createdAt: daysAgo(6) })], false, NOW);
-    const old = passFromPurchases([buy({ createdAt: daysAgo(8) })], false, NOW);
+    const fresh = passFromPurchases([buy({ createdAt: daysAgo(6) })], NOW);
+    const old = passFromPurchases([buy({ createdAt: daysAgo(8) })], NOW);
     expect(refundable(fresh, 0, NOW)).toBe(true);
     expect(refundable(old, 0, NOW)).toBe(false);
     expect(refundable(fresh, 1, NOW)).toBe(false); // already refunded once on this store
@@ -92,7 +91,7 @@ describe("billingTestMode", () => {
     expect(billingTestMode(true, {})).toBe(true);
   });
 
-  it("ignores BILLING_TEST in production, so a test charge can't unlock a real store", () => {
+  it("ignores BILLING_TEST in production, so a real store is always asked for a real charge", () => {
     expect(billingTestMode(false, { NODE_ENV: "production", BILLING_TEST: "true" })).toBe(false);
   });
 
