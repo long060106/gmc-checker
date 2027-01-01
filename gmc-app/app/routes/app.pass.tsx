@@ -10,20 +10,43 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getPass } from "../lib/pass.server";
-import { FREE_ATTEMPTS, PASS_DAYS, PASS_PLAN, PASS_PRICE_USD, REFUND_DAYS, refundable } from "../lib/pass";
+import { FREE_ATTEMPTS, PASS_DAYS, PASS_PLAN, PASS_PRICE_USD, REFUND_DAYS, refundable, type ReturnNotice } from "../lib/pass";
 
 const DAY = 24 * 3600_000;
 
+const NOTICES: Record<ReturnNotice, { tone: "info" | "warning"; heading: string; text: string }> = {
+  declined: {
+    tone: "info",
+    heading: "No purchase was completed",
+    text: "Nothing was charged. You can get the pass whenever you need it.",
+  },
+  processing: {
+    tone: "info",
+    heading: "Shopify hasn't confirmed the purchase yet",
+    text: "If you approved the charge, reload this page in a minute. Otherwise nothing was charged.",
+  },
+  refunded: {
+    tone: "info",
+    heading: "This pass has ended",
+    text: "You asked for a refund on this purchase, so the pass is no longer active.",
+  },
+  unknown: {
+    tone: "warning",
+    heading: "We couldn't check your purchase",
+    text: "Shopify didn't answer just now. If you approved the charge, it is saved with Shopify: reload this page in a minute.",
+  },
+};
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, admin } = await authenticate.admin(request);
-  const { pass, testStore, priorRefunds } = await getPass(admin, session.shop);
   // Shopify sends the merchant back here with ?charge_id=… after they approve or decline.
-  const returned = new URL(request.url).searchParams.has("charge_id");
+  const chargeId = new URL(request.url).searchParams.get("charge_id");
+  const { pass, testStore, priorRefunds, notice } = await getPass(admin, session.shop, chargeId);
   const canRefund = refundable(pass, priorRefunds);
   return {
     pass,
     testStore,
-    returned,
+    notice,
     canRefund,
     refundUsed: priorRefunds > 0, // the 7-day refund is once per store
     refundUntil: canRefund && pass.active ? new Date(Date.parse(pass.purchasedAt) + REFUND_DAYS * DAY).toISOString() : null,
@@ -87,7 +110,7 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
 export default function Pass() {
-  const { pass, testStore, returned, canRefund, refundUsed, refundUntil } = useLoaderData<typeof loader>();
+  const { pass, testStore, notice, canRefund, refundUsed, refundUntil } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const nav = useNavigation();
   const busy = nav.state !== "idle";
@@ -112,7 +135,7 @@ export default function Pass() {
         <s-banner tone="success" heading="Refund requested. Your pass has ended.">
           <s-paragraph>
             {refunded.test
-              ? "This was a test purchase on a development store, so there is no money to return."
+              ? "This was a test purchase, so there is no money to return."
               : `The $${PASS_PRICE_USD} will be refunded through Shopify, or removed from your Shopify bill if it hasn't been paid yet, within 3 business days. Your scans and review history stay.`}
           </s-paragraph>
         </s-banner>
@@ -122,12 +145,12 @@ export default function Pass() {
         <s-banner tone="success" heading={`Your pass is active until ${fmtDate(pass.expiresAt)}`}>
           <s-paragraph>
             A snapshot and review kit for every review request until then.
-            {pass.test ? " (Test purchase on a development store: no money was charged.)" : ""}
+            {pass.test ? " (Test purchase: no money was charged.)" : ""}
           </s-paragraph>
         </s-banner>
-      ) : returned && !refunded ? (
-        <s-banner tone="warning" heading="No purchase was completed">
-          <s-paragraph>If you approved the charge, reload this page in a minute. Otherwise nothing was charged.</s-paragraph>
+      ) : notice && !refunded ? (
+        <s-banner tone={NOTICES[notice].tone} heading={NOTICES[notice].heading}>
+          <s-paragraph>{NOTICES[notice].text}</s-paragraph>
         </s-banner>
       ) : null}
 
