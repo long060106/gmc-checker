@@ -10,6 +10,8 @@ node_modules
 /public/_dev
 /app/public/build
 /prisma/dev.sqlite
+# Agent eval results (npm run agent:eval)
+/.agent-eval
 /prisma/dev.sqlite-journal
 database.sqlite
 
