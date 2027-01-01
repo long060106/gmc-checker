@@ -34,31 +34,32 @@ export type PassStatus =
  * only where billingTestMode() says so; beyond that, Shopify itself decides which stores aren't billed. Its app
  * reviewers' stores are such stores without being development stores, so refusing their test charges showed
  * "No purchase was completed" after they had approved. Purchases in `revoked` (refund requested) never count.
+ * Test purchases can be repeated (see canBuy), so each purchase replaces the test purchases before it. Otherwise
+ * a refund on the newest one would only bring back the one before.
  */
 export function passFromPurchases(
   purchases: Purchase[],
   now: Date = new Date(),
   revoked: ReadonlySet<string> = new Set(),
 ): PassStatus {
-  let best: { expires: number; p: Purchase } | null = null;
-  for (const p of purchases) {
-    if (p.name !== PASS_PLAN || p.status !== "ACTIVE") continue;
-    if (revoked.has(p.id)) continue;
-    const created = Date.parse(p.createdAt);
-    if (Number.isNaN(created)) continue;
-    const expires = created + PASS_DAYS * DAY_MS;
-    if (expires <= now.getTime()) continue;
-    if (!best || expires > best.expires) best = { expires, p };
-  }
-  return best
-    ? {
-        active: true,
-        expiresAt: new Date(best.expires).toISOString(),
-        test: best.p.test,
-        purchaseId: best.p.id,
-        purchasedAt: best.p.createdAt,
-      }
+  const bought = (p: Purchase) => Date.parse(p.createdAt);
+  const expires = (p: Purchase) => bought(p) + PASS_DAYS * DAY_MS;
+  const newestFirst = purchases
+    .filter((p) => p.name === PASS_PLAN && p.status === "ACTIVE" && !Number.isNaN(bought(p)))
+    .sort((a, b) => bought(b) - bought(a));
+  const p = newestFirst.find((x, i) => (i === 0 || !x.test) && !revoked.has(x.id) && expires(x) > now.getTime());
+  return p
+    ? { active: true, expiresAt: new Date(expires(p)).toISOString(), test: p.test, purchaseId: p.id, purchasedAt: p.createdAt }
     : { active: false };
+}
+
+/**
+ * Whether the app may open Shopify's approval page. Not during a paid pass, so nobody pays twice. A test purchase
+ * can be repeated: App Store rule 1.2.2 asks for approval to be requested again on reinstall, but Shopify keeps
+ * one-time purchases through an uninstall, so without this an app reviewer's store has no way back to that page.
+ */
+export function canBuy(pass: PassStatus): boolean {
+  return !pass.active || pass.test;
 }
 
 /** What to tell a merchant who came back from Shopify's approval page and has no active pass. */
