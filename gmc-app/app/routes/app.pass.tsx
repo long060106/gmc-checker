@@ -10,7 +10,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getPass } from "../lib/pass.server";
-import { FREE_ATTEMPTS, PASS_DAYS, PASS_PLAN, PASS_PRICE_USD, REFUND_DAYS, refundable, type ReturnNotice } from "../lib/pass";
+import { canBuy, FREE_ATTEMPTS, PASS_DAYS, PASS_PLAN, PASS_PRICE_USD, REFUND_DAYS, refundable, type ReturnNotice } from "../lib/pass";
 
 const DAY = 24 * 3600_000;
 
@@ -89,7 +89,7 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
     return { intent: "refund", ok: true, test: pass.test };
   }
 
-  if (pass.active) return null; // already paid; don't charge twice
+  if (!canBuy(pass)) return null; // already paid; don't charge twice
   const store = session.shop.replace(".myshopify.com", "");
   try {
     // On success this throws a redirect Response to Shopify's approval page; Shopify then returns the merchant here.
@@ -193,13 +193,25 @@ export default function Pass() {
               </s-table-row>
             </s-table-body>
           </s-table>
-          {!pass.active ? (
+          {canBuy(pass) ? (
             <Form method="post">
               <input type="hidden" name="intent" value="buy" />
-              <s-button type="submit" variant="primary" {...(busy && busyIntent === "buy" ? { loading: true } : {})}>
-                {`Get the pass for $${PASS_PRICE_USD}`}
+              <s-button
+                type="submit"
+                variant={pass.active ? "secondary" : "primary"}
+                {...(busy && busyIntent === "buy" ? { loading: true } : {})}
+              >
+                {pass.active ? "Test the purchase again" : `Get the pass for $${PASS_PRICE_USD}`}
               </s-button>
             </Form>
+          ) : null}
+          {pass.active && pass.test ? (
+            <s-paragraph>
+              <s-text color="subdued">
+                Your last purchase was a test purchase, so you can go through it again, for example after reinstalling
+                the app. Shopify&apos;s approval page says whether you&apos;ll be billed.
+              </s-text>
+            </s-paragraph>
           ) : null}
           {!pass.active ? (
             <s-paragraph>

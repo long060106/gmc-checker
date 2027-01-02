@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   billingTestMode,
+  canBuy,
   PASS_PLAN,
   passFromPurchases,
   refundable,
@@ -55,6 +56,31 @@ describe("passFromPurchases", () => {
       NOW,
     );
     expect(s.active && s.expiresAt).toBe(new Date(NOW.getTime() + 50 * 24 * 3600_000).toISOString());
+  });
+
+  it("replaces a test purchase with the next purchase, so refunding the newest one ends the pass", () => {
+    const first = buy({ id: "a", test: true, createdAt: daysAgo(3) });
+    const second = buy({ id: "b", test: true });
+    expect(passFromPurchases([first, second], NOW)).toMatchObject({ active: true, purchaseId: "b" });
+    expect(passFromPurchases([first, second], NOW, new Set(["b"])).active).toBe(false);
+    // A newer charge that wasn't approved replaces nothing.
+    const declined = buy({ id: "b", test: true, status: "DECLINED" });
+    expect(passFromPurchases([first, declined], NOW)).toMatchObject({ active: true, purchaseId: "a" });
+  });
+
+  it("keeps an older paid purchase when a newer one is refunded", () => {
+    const paid = [buy({ id: "a", createdAt: daysAgo(3) }), buy({ id: "b" })];
+    expect(passFromPurchases(paid, NOW, new Set(["b"]))).toMatchObject({ active: true, purchaseId: "a" });
+  });
+});
+
+describe("canBuy", () => {
+  it("never opens a second charge during a paid pass, but lets a test purchase be repeated", () => {
+    const test = buy({ id: "a", test: true, createdAt: daysAgo(3) });
+    expect(canBuy(passFromPurchases([], NOW))).toBe(true);
+    expect(canBuy(passFromPurchases([test], NOW))).toBe(true);
+    expect(canBuy(passFromPurchases([buy()], NOW))).toBe(false);
+    expect(canBuy(passFromPurchases([test, buy({ id: "b" })], NOW))).toBe(false); // paid after testing
   });
 });
 
